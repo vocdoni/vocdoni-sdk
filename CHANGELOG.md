@@ -36,6 +36,10 @@ are unchanged.
 ### Added
 
 - `randomUUID` in the common utils.
+- `CspWeightCertificate` type (`{ weightKey, signature }`) for V3 per-election-key CSP elections. `cspSign` populates it from the server response when the CSP returns both `weightKey` and `weightCertificate`; it is carried by `CspSignature`, `CspVote`, and `CspCensusProof` and encoded into `ProofCA.weightCertificate` when submitting a vote.
+- `Vote.cspProofCA(electionId, proof)` public static helper that builds a `ProofCA` from a `CspCensusProof`, defaulting the type to `ECDSA_BLIND` when a weight certificate is present (and to `ECDSA_BLIND_PIDSALTED` otherwise). Throws when a weight certificate is combined with a non-`ECDSA_BLIND` type.
+- `CensusTypeEnum.OFF_CHAIN_CA_V3_ECDSA` (`= 5`) and `OFF_CHAIN_CA_V3_BLIND` (`= 6`) in the API election and chain transaction enums. Both are recognized as CSP origins by `Census.isCspCensusOrigin` and `Census.censusTypeFromCensusOrigin`. Note: `createElection` continues to produce `OFF_CHAIN_CA_V2` elections; V3 origins are for reading the CSP elections the saas-backend publishes on vochain-sequencer.
+- `CspSignature.proofType` carries the proof type the CSP dictates (e.g. `ECDSA_BLIND` for `OFF_CHAIN_CA_V3_BLIND` elections). `cspVote` uses it automatically when no explicit `proof_type` argument is given, so callers don't need to look up the right enum value. An unknown string from the server throws instead of silently building a vote the chain would reject.
 
 ## [0.10.0] - 2026-10-01
 
