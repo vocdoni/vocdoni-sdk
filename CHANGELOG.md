@@ -42,12 +42,19 @@ are unchanged.
 - `CspSignature.proofType` carries the proof type the CSP dictates (e.g. `ECDSA_BLIND` for `OFF_CHAIN_CA_V3_BLIND` elections). `cspVote` uses it automatically when no explicit `proof_type` argument is given, so callers don't need to look up the right enum value. An unknown string from the server throws instead of silently building a vote the chain would reject.
 - `CspCensus` takes an optional `censusOrigin` (exposed as `census.censusOrigin`), set when fetching an election, so votes on V3 CSP elections are checked before they are sent: an `OFF_CHAIN_CA_V3_BLIND` vote without the weight certificate from `cspSign` (e.g. built from a plain signature string) throws, and a weight certificate on any other origin throws.
 - Weight certificates are validated before encoding: `weightKey` must be a 33-byte and `signature` a 65-byte hex string.
+- Ballot minimums: `voteType.minValue` (smallest value of every ballot field) and `voteType.minTotalCost` (smallest `Σ value^costExponent`, with `0^0 = 1`) can be set on any election, including the typed ones (multichoice, approval, budget, quadratic), and are sent in the process vote options. Both default to `0` (no minimum). The chain does not count a ballot below either minimum, and rejects it on submission when votes are not encrypted.
+- Creating an election throws when `minValue > maxValue` (with `maxValue > 0`), `minTotalCost > maxTotalCost` (with `maxTotalCost > 0`), or `costExponent > 8` with `minTotalCost > 0`, as the chain rejects those vote options.
+- Published elections read `minValue` and `minTotalCost` from the API `tallyMode` (`0` when absent), and `checkVote` enforces them.
 
 ### Changed
 
 - `cspVote` throws when an explicit `proof_type` conflicts with the proof type dictated by the CSP, or is not `ECDSA_BLIND` while the signature carries a weight certificate, instead of building a vote the chain rejects.
 - `cspSign` treats empty `weightKey`, `weightCertificate` and `proofType` strings in the CSP response as absent, and only accepts the four known proof type names (prototype names like `constructor` are rejected as unknown).
 - Errors from building a vote envelope now include the underlying reason in the message (`The poll vote envelope could not be generated: <reason>`); the original error is still available as `cause`.
+
+### Fixed
+
+- `voteType.maxTotalCost` passed to `Election.from` / `UnpublishedElection` is no longer dropped when `voteType.maxCount` is not set.
 
 ## [0.10.0] - 2026-10-01
 
