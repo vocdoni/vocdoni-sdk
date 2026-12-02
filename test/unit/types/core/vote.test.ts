@@ -1,8 +1,9 @@
-import { CAbundle, ProofCA, ProofCA_Type } from '@vocdoni/proto/vochain';
+import { CAbundle, ProofCA, ProofCA_Type, Tx, VoteEnvelope } from '@vocdoni/proto/vochain';
 import { VoteCore } from '../../../../src/core/vote';
 import { CspProofType } from '../../../../src/services/csp';
 import { CspCensus, Vote } from '../../../../src/types';
 import { CensusTypeEnum } from '../../../../src/api/election';
+import { CensusType, CspCensusProof, PublishedElection } from '../../../../src';
 
 const ELECTION_ID = '934234098f1c8d4b7d0c73f2f6b0d2b3a2f7b0e1c2d3e4f5a6b7c8d9e0f1a2b3';
 const ADDRESS = '0x0000000000000000000000000000000000000001';
@@ -251,6 +252,52 @@ describe('Vote core tests', () => {
       expect(() => VoteCore.generateVoteTransaction(election as any, null, { votes: [0] } as any)).toThrow(
         'Anonymous voting is not supported'
       );
+    });
+    const METADATA_HASH = 'aa'.repeat(32);
+    const cspProof: CspCensusProof = { address: ADDRESS, signature: 'bb'.repeat(65) };
+    const election = (metadataHash?: string) =>
+      ({ id: ELECTION_ID, census: { type: CensusType.CSP }, metadataHash } as unknown as PublishedElection);
+    const decodeEnvelope = (tx: Uint8Array): VoteEnvelope => {
+      const { payload } = Tx.decode(tx);
+      if (payload?.$case !== 'vote') throw new Error('not a vote transaction');
+      return payload.vote;
+    };
+    const hex = (bytes?: Uint8Array) => Buffer.from(bytes ?? []).toString('hex');
+
+    it('should attest the election metadata hash', () => {
+      const { tx } = VoteCore.generateVoteTransaction(election(METADATA_HASH), cspProof, new Vote([1]));
+      expect(hex(decodeEnvelope(tx).metadataHash)).toEqual(METADATA_HASH);
+    });
+    it('should accept a 0x-prefixed metadata hash', () => {
+      const { tx } = VoteCore.generateVoteTransaction(election('0x' + METADATA_HASH), cspProof, new Vote([1]));
+      expect(hex(decodeEnvelope(tx).metadataHash)).toEqual(METADATA_HASH);
+    });
+    it('should leave the metadata hash empty for elections without one', () => {
+      const { tx } = VoteCore.generateVoteTransaction(election(), cspProof, new Vote([1]));
+      expect(hex(decodeEnvelope(tx).metadataHash)).toEqual('');
+    });
+    it('should attest the given metadata hash instead of the election one', () => {
+      const shown = 'cc'.repeat(32);
+      const { tx } = VoteCore.generateVoteTransaction(
+        election(METADATA_HASH),
+        cspProof,
+        new Vote([1]),
+        undefined,
+        undefined,
+        shown
+      );
+      expect(hex(decodeEnvelope(tx).metadataHash)).toEqual(shown);
+    });
+    it('should leave the metadata hash empty when given an empty one', () => {
+      const { tx } = VoteCore.generateVoteTransaction(
+        election(METADATA_HASH),
+        cspProof,
+        new Vote([1]),
+        undefined,
+        undefined,
+        ''
+      );
+      expect(hex(decodeEnvelope(tx).metadataHash)).toEqual('');
     });
   });
 });

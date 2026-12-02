@@ -42,6 +42,9 @@ are unchanged.
 - `CspSignature.proofType` carries the proof type the CSP dictates (e.g. `ECDSA_BLIND` for `OFF_CHAIN_CA_V3_BLIND` elections). `cspVote` uses it automatically when no explicit `proof_type` argument is given, so callers don't need to look up the right enum value. An unknown string from the server throws instead of silently building a vote the chain would reject.
 - `CspCensus` takes an optional `censusOrigin` (exposed as `census.censusOrigin`), set when fetching an election, so votes on V3 CSP elections are checked before they are sent: an `OFF_CHAIN_CA_V3_BLIND` vote without the weight certificate from `cspSign` (e.g. built from a plain signature string) throws, and a weight certificate on any other origin throws.
 - Weight certificates are validated before encoding: `weightKey` must be a 33-byte and `signature` a 65-byte hex string.
+- Votes now attest to the election metadata hash: the chain rejects any vote whose envelope `metadataHash` does not match the election's current one. `PublishedElection.metadataHash` exposes the hash returned by the API, and `submitVote` sets it on the vote envelope from the election as last loaded through the client (`fetchElection`), i.e. the version the voter was shown, so a vote cast against a stale version is rejected. Elections without a metadata hash keep working, since the envelope hash is left empty for them.
+- `ErrElectionMetadataChanged`, thrown when the chain rejects a vote because the election metadata changed since the vote was built. Fetch the election again before retrying.
+- `ElectionAPI.metadataHistory` wraps `GET /elections/{id}/metadata/history`, returning every metadata version an election has had, oldest first.
 
 ### Changed
 
