@@ -53,7 +53,10 @@ export class ApprovalElection extends UnpublishedElection {
     const maxTotalCost = 0;
     const costExponent = this.voteType.costExponent;
 
-    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType);
+    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType, {
+      uniqueValues: false,
+      fullBallot: true,
+    });
   }
 
   public generateEnvelopeType(): object {

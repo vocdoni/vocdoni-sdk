@@ -151,7 +151,10 @@ export class UnpublishedElection extends Election {
     const maxTotalCost = this.voteType.maxTotalCost ?? 0;
     const costExponent = this.voteType.costExponent;
 
-    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType);
+    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType, {
+      uniqueValues: this.voteType.uniqueChoices,
+      fullBallot: false,
+    });
   }
 
   get duration(): number {

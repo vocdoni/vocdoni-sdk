@@ -82,7 +82,10 @@ export class BudgetElection extends UnpublishedElection {
     const maxTotalCost = this.useCensusWeightAsBudget ? 0 : this.maxBudget;
     const costExponent = 1;
 
-    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType);
+    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType, {
+      uniqueValues: false,
+      fullBallot: true,
+    });
   }
 
   public generateEnvelopeType(): object {

@@ -4,11 +4,14 @@ import {
   CensusType,
   Election,
   ElectionResultsTypeNames,
+  EnvOptions,
   IVoteType,
+  MultiChoiceElection,
   PublishedCensus,
   PublishedElection,
   QuadraticElection,
   Vote,
+  VocdoniSDKClient,
 } from '../../../src';
 
 const census = new PublishedCensus(
@@ -89,6 +92,63 @@ describe('Ballot minimums', () => {
       election.voteType.minTotalCost = 0;
       expect(election.generateVoteOptions()).toMatchObject({ costExponent: 9, minTotalCost: 0 });
     });
+    it('should reject a min total cost no distinct-value ballot can reach', () => {
+      const multichoice = MultiChoiceElection.from({
+        ...baseParams({ minTotalCost: 4 }),
+        maxNumberOfChoices: 2,
+        canRepeatChoices: false,
+      });
+      multichoice.addQuestion('Q', 'D', choices);
+      expect(() => multichoice.generateVoteOptions()).toThrow(
+        'Min total cost (4) cannot be greater than the highest reachable ballot cost (3)'
+      );
+
+      const allChoices = MultiChoiceElection.from({
+        ...baseParams({ minTotalCost: 3 }),
+        maxNumberOfChoices: 3,
+        canRepeatChoices: false,
+      });
+      allChoices.addQuestion('Q', 'D', choices);
+      expect(allChoices.generateVoteOptions()).toMatchObject({ maxCount: 3, maxValue: 2, minTotalCost: 3 });
+    });
+    it('should reject a min value that makes every full ballot cost more than the max total cost', () => {
+      const budget = BudgetElection.from({
+        ...baseParams({ minValue: 4 }),
+        useCensusWeightAsBudget: false,
+        maxBudget: 10,
+      });
+      budget.addQuestion('Q', 'D', choices);
+      expect(() => budget.generateVoteOptions()).toThrow(
+        'Min value (4) makes every ballot cost at least 12, above max total cost (10)'
+      );
+
+      budget.voteType.minValue = 3;
+      expect(budget.generateVoteOptions()).toMatchObject({ maxTotalCost: 10, minValue: 3 });
+    });
+    it('should reject a non-integer max total cost with a minimum', () => {
+      const budget = BudgetElection.from({
+        ...baseParams({ minValue: 1 }),
+        useCensusWeightAsBudget: false,
+        maxBudget: 10.5,
+      });
+      budget.addQuestion('Q', 'D', choices);
+      expect(() => budget.generateVoteOptions()).toThrow('Max total cost must be a non-negative integer');
+    });
+    it('should bound the reachable cost search by the min total cost', () => {
+      const election = Election.from(
+        baseParams({ uniqueChoices: true, maxCount: 3e7, maxValue: 3e7, minTotalCost: 4294967295 })
+      );
+      election.addQuestion('Q', 'D', choices);
+      expect(election.generateVoteOptions()).toMatchObject({ maxCount: 3e7, maxValue: 3e7, minTotalCost: 4294967295 });
+    });
+    it('should reject a non-integer cost exponent with a minimum before computing any power', () => {
+      const election = Election.from(baseParams({ minTotalCost: 1, costExponent: 1.5 }));
+      election.addQuestion('Q', 'D', choices);
+      expect(() => election.generateVoteOptions()).toThrow('Cost exponent must be a non-negative integer');
+
+      election.voteType.minTotalCost = 0;
+      expect(election.generateVoteOptions()).toMatchObject({ costExponent: 1.5, minTotalCost: 0 });
+    });
     it('should reject a min value or min total cost greater than the uint32 max', () => {
       const withMinValue = Election.from(baseParams({ minValue: 2 ** 32 }));
       withMinValue.addQuestion('Q', 'D', choices);
@@ -135,6 +195,23 @@ describe('Ballot minimums', () => {
       election.voteType.minValue = 0;
       election.voteType.minTotalCost = 1.5;
       expect(() => election.generateVoteOptions()).toThrow('Min total cost must be a non-negative integer');
+    });
+  });
+
+  describe('create election', () => {
+    it('should reject an election without questions before any vote option is generated', async () => {
+      const client = new VocdoniSDKClient({ env: EnvOptions.DEV });
+      const approval = ApprovalElection.from(baseParams());
+      await expect(client.createElectionSteps(approval).next()).rejects.toThrow(
+        'The metadata needs to have at least one question'
+      );
+    });
+    it('should reject an abstaining multichoice election without questions with the metadata error', async () => {
+      const client = new VocdoniSDKClient({ env: EnvOptions.DEV });
+      const multichoice = MultiChoiceElection.from({ ...baseParams(), maxNumberOfChoices: 2, canAbstain: true });
+      await expect(client.createElectionSteps(multichoice).next()).rejects.toThrow(
+        'The metadata needs to have at least one question'
+      );
     });
   });
 
