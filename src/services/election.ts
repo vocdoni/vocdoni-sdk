@@ -2,6 +2,7 @@ import { Service, ServiceProperties } from './service';
 import {
   AllElectionStatus,
   Census,
+  CensusType,
   CspCensus,
   ElectionResultsTypeNames,
   ElectionStatus,
@@ -103,24 +104,30 @@ export class ElectionService extends Service implements ElectionServicePropertie
   }
 
   private buildPublishedCensus(electionInfo): Promise<PublishedCensus> {
-    return this.censusService
-      .get(electionInfo.census.censusRoot)
-      .then(
-        (censusInfo) =>
-          new PublishedCensus(
-            electionInfo.census.censusRoot,
-            electionInfo.census.censusURL,
-            censusInfo.type ??
-              Census.censusTypeFromCensusOrigin(electionInfo.census.censusOrigin, electionInfo.voteMode.anonymous),
-            censusInfo.size,
-            censusInfo.weight
-          )
+    return this.censusService.get(electionInfo.census.censusRoot).then((censusInfo) => {
+      let type = censusInfo.type ?? Census.censusTypeFromCensusOrigin(electionInfo.census.censusOrigin);
+      // an anonymous election, or a census type this SDK dropped (zk), stays readable but cannot be voted on
+      if (electionInfo.voteMode?.anonymous || !Object.values(CensusType).includes(type)) {
+        type = CensusType.UNKNOWN;
+      }
+      return new PublishedCensus(
+        electionInfo.census.censusRoot,
+        electionInfo.census.censusURL,
+        type,
+        censusInfo.size,
+        censusInfo.weight
       );
+    });
   }
 
   private buildCensus(electionInfo): Promise<PublishedCensus> {
     if (Census.isCspCensusOrigin(electionInfo.census.censusOrigin)) {
-      return Promise.resolve(new CspCensus(electionInfo.census.censusRoot, electionInfo.census.censusURL));
+      const { censusRoot, censusURL } = electionInfo.census;
+      return Promise.resolve(
+        electionInfo.voteMode?.anonymous
+          ? new PublishedCensus(censusRoot, censusURL, CensusType.UNKNOWN)
+          : new CspCensus(censusRoot, censusURL)
+      );
     }
     return this.buildPublishedCensus(electionInfo);
   }
