@@ -461,6 +461,8 @@ export class VocdoniSDKClient {
     if (election.electionType.anonymous) {
       throw new Error('Anonymous elections are not supported');
     }
+    // Validates the vote options (ballot minimums) before any network work
+    election.generateVoteOptions();
 
     const chainData = await this.chainService.fetchChainData();
 
