@@ -264,6 +264,11 @@ const election = Election.from({
 })
 ~~~
 
+`minValue` and `minTotalCost` need a vochain-sequencer node: vocdoni-node does not know these fields, ignores them, and creates the election without minimums. Creating an election with minimums throws when:
+
+- the chain refuses it too: `minValue > maxValue` (with `maxValue > 0`), `minTotalCost > maxTotalCost` (with `maxTotalCost > 0`), or `costExponent > 8` with `minTotalCost > 0`;
+- the SDK refuses it before sending: a `minTotalCost` no ballot can reach, a `minValue` that makes every full ballot cost more than `maxTotalCost`, a negative, non-integer or above `4294967295` minimum (it does not fit the uint32 proto field), or, when a minimum is set, a negative or non-integer `maxCount`, `maxValue`, `costExponent` or `maxTotalCost`.
+
 Of course, you will also need some questions in this voting process, how would people
 vote otherwise?
 
