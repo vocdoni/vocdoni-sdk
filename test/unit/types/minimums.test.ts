@@ -89,6 +89,45 @@ describe('Ballot minimums', () => {
       election.voteType.minTotalCost = 0;
       expect(election.generateVoteOptions()).toMatchObject({ costExponent: 9, minTotalCost: 0 });
     });
+    it('should reject a min value or min total cost greater than the uint32 max', () => {
+      const withMinValue = Election.from(baseParams({ minValue: 2 ** 32 }));
+      withMinValue.addQuestion('Q', 'D', choices);
+      expect(() => withMinValue.generateVoteOptions()).toThrow(
+        'Min value (4294967296) cannot be greater than 4294967295'
+      );
+
+      const withMinTotalCost = Election.from(baseParams({ minTotalCost: 2 ** 32 }));
+      withMinTotalCost.addQuestion('Q', 'D', choices);
+      expect(() => withMinTotalCost.generateVoteOptions()).toThrow(
+        'Min total cost (4294967296) cannot be greater than 4294967295'
+      );
+
+      const atMax = Election.from(baseParams({ minTotalCost: 4294967295 }));
+      atMax.addQuestion('Q', 'D', choices);
+      expect(() => atMax.generateVoteOptions()).toThrow(
+        'Min total cost (4294967295) cannot be greater than the highest'
+      );
+    });
+    it('should reject a min total cost no ballot can reach', () => {
+      const approval = ApprovalElection.from(baseParams({ minTotalCost: 5 }));
+      approval.addQuestion('Q', 'D', choices);
+      expect(() => approval.generateVoteOptions()).toThrow(
+        'Min total cost (5) cannot be greater than the highest reachable ballot cost (3)'
+      );
+      approval.voteType.minTotalCost = 3;
+      expect(approval.generateVoteOptions()).toMatchObject({ maxValue: 1, minTotalCost: 3 });
+
+      const election = Election.from(baseParams({ minTotalCost: 5, costExponent: 2 }));
+      election.addQuestion('Q', 'D', choices);
+      expect(() => election.generateVoteOptions()).toThrow(
+        'Min total cost (5) cannot be greater than the highest reachable ballot cost (4)'
+      );
+    });
+    it('should skip the reachable cost check when there is no max value', () => {
+      const quadratic = QuadraticElection.from({ ...baseParams({ minTotalCost: 50 }), useCensusWeightAsBudget: true });
+      quadratic.addQuestion('Q', 'D', choices);
+      expect(quadratic.generateVoteOptions()).toMatchObject({ maxValue: 0, minTotalCost: 50 });
+    });
     it('should reject negative or non-integer minimums', () => {
       const election = Election.from(baseParams({ minValue: -1 }));
       election.addQuestion('Q', 'D', choices);
@@ -128,6 +167,16 @@ describe('Ballot minimums', () => {
         'Total cost is below the minimum of 3'
       );
       expect(() => PublishedElection.checkVote(new Vote([]), withMin)).toThrow('Total cost is below the minimum of 3');
+    });
+    it('should reject non-integer values only when a minimum is enforced', () => {
+      expect(PublishedElection.checkVote(new Vote([1.5]), voteType)).toBeUndefined();
+      expect(() => PublishedElection.checkVote(new Vote([1.5]), { ...voteType, minValue: 1 })).toThrow(
+        'Invalid choice value, values must be integers'
+      );
+      expect(() => PublishedElection.checkVote(new Vote([1.5]), { ...voteType, minTotalCost: 1 })).toThrow(
+        'Invalid choice value, values must be integers'
+      );
+      expect(PublishedElection.checkVote(new Vote([BigInt(2)]), { ...voteType, minValue: 1 })).toBeUndefined();
     });
     it('should count every field with cost exponent 0, as 0^0 = 1', () => {
       const withMin = { ...voteType, costExponent: 0, minTotalCost: 2 };
