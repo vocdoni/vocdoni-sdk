@@ -1,5 +1,6 @@
 import {
   CAbundle,
+  CAWeightCertificate,
   Proof,
   ProofArbo,
   ProofArbo_KeyType,
@@ -14,9 +15,10 @@ import { normalizeVoteWeight } from '../util/weight';
 import { arrayify, hexlify } from '@ethersproject/bytes';
 import { Buffer } from 'buffer';
 import { Asymmetric } from '../util/encryption';
-import { CensusType, PublishedElection, Vote } from '../types';
+import { CensusType, CspCensus, PublishedElection, Vote } from '../types';
+import { CensusTypeEnum } from '../api/election';
 import { TransactionCore } from './transaction';
-import { CensusProof, CspCensusProof } from '../services';
+import { CensusProof, CspCensusProof, CspWeightCertificate } from '../services';
 import { TxMessage } from '../util/constants';
 
 export type ProcessKeys = {
@@ -68,7 +70,8 @@ export abstract class VoteCore extends TransactionCore {
     generatedVotePackage: Buffer
   ): object {
     try {
-      const proof = this.packageSignedProof(election.id, election.census.type, censusProof);
+      const censusOrigin = election.census instanceof CspCensus ? election.census.censusOrigin : undefined;
+      const proof = this.packageSignedProof(election.id, election.census.type, censusProof, censusOrigin);
       // const nonce = hexStringToBuffer(Random.getHex());
       const nonce = Buffer.from(strip0x(getHex()), 'hex');
       const { votePackage, keyIndexes } = this.packageVoteContent(vote.votes, processKeys);
@@ -83,7 +86,7 @@ export abstract class VoteCore extends TransactionCore {
         memo: vote.memo ? new Uint8Array(Buffer.from(vote.memo, 'utf8')) : undefined,
       };
     } catch (error) {
-      throw new Error('The poll vote envelope could not be generated', { cause: error });
+      throw new Error(`The poll vote envelope could not be generated: ${error?.message ?? error}`, { cause: error });
     }
   }
 
@@ -91,7 +94,8 @@ export abstract class VoteCore extends TransactionCore {
   private static packageSignedProof(
     electionId: string,
     type: CensusType,
-    censusProof: CensusProof | CspCensusProof
+    censusProof: CensusProof | CspCensusProof,
+    censusOrigin?: CensusTypeEnum | string
   ): Proof {
     if (type == CensusType.WEIGHTED) {
       const proof = censusProof as CensusProof;
@@ -113,15 +117,8 @@ export abstract class VoteCore extends TransactionCore {
     } else if (type == CensusType.CSP) {
       const proof = censusProof as CspCensusProof;
 
-      // Populate the proof
-      const caProof = ProofCA.fromPartial({
-        type: proof.proof_type ? (proof.proof_type as unknown as ProofCA_Type) : ProofCA_Type.ECDSA_BLIND_PIDSALTED,
-        signature: new Uint8Array(Buffer.from(strip0x(proof.signature), 'hex')),
-        bundle: this.cspCaBundle(electionId, proof.address, proof.weight),
-      });
-
       return Proof.fromPartial({
-        payload: { $case: 'ca', ca: caProof },
+        payload: { $case: 'ca', ca: this.cspProofCA(electionId, proof, censusOrigin) },
       });
     }
     // else if (censusOrigin.isErc20 || censusOrigin.isErc721 || censusOrigin.isErc1155 || censusOrigin.isErc777) {
@@ -154,6 +151,49 @@ export abstract class VoteCore extends TransactionCore {
     }
   }
 
+  /**
+   * Builds a `ProofCA` from a `CspCensusProof`. A weight certificate requires ECDSA_BLIND and an
+   * OFF_CHAIN_CA_V3_BLIND origin (which requires one); without one the type defaults to ECDSA on
+   * V3_ECDSA and to ECDSA_BLIND_PIDSALTED otherwise.
+   *
+   * @param electionId - The election identifier
+   * @param proof - The CSP census proof
+   * @param censusOrigin - The election census origin, when known
+   */
+  public static cspProofCA(electionId: string, proof: CspCensusProof, censusOrigin?: CensusTypeEnum | string): ProofCA {
+    const hasCertificate = proof.weightCertificate != null;
+    if (censusOrigin === CensusTypeEnum.OFF_CHAIN_CA_V3_BLIND && !hasCertificate) {
+      throw new Error(
+        'OFF_CHAIN_CA_V3_BLIND elections require the weight certificate returned by cspSign: ' +
+          'pass the object returned by cspSign to cspVote instead of a plain signature string'
+      );
+    }
+    if (hasCertificate && censusOrigin != null && censusOrigin !== CensusTypeEnum.OFF_CHAIN_CA_V3_BLIND) {
+      throw new Error(`A weight certificate is only valid on OFF_CHAIN_CA_V3_BLIND elections, not on ${censusOrigin}`);
+    }
+
+    let type: ProofCA_Type;
+    if (proof.proof_type) {
+      type = proof.proof_type as unknown as ProofCA_Type;
+    } else if (hasCertificate) {
+      type = ProofCA_Type.ECDSA_BLIND;
+    } else if (censusOrigin === CensusTypeEnum.OFF_CHAIN_CA_V3_ECDSA) {
+      type = ProofCA_Type.ECDSA;
+    } else {
+      type = ProofCA_Type.ECDSA_BLIND_PIDSALTED;
+    }
+    if (hasCertificate && type !== ProofCA_Type.ECDSA_BLIND) {
+      throw new Error('A weight certificate is only valid on an ECDSA_BLIND proof');
+    }
+
+    return ProofCA.fromPartial({
+      type,
+      signature: new Uint8Array(Buffer.from(strip0x(proof.signature), 'hex')),
+      bundle: this.cspCaBundle(electionId, proof.address, proof.weight),
+      weightCertificate: hasCertificate ? this.encodeWeightCertificate(proof.weightCertificate) : undefined,
+    });
+  }
+
   public static cspCaBundle(electionId: string, address: string, weight?: bigint) {
     return CAbundle.fromPartial({
       processId: new Uint8Array(Buffer.from(strip0x(electionId), 'hex')),
@@ -176,6 +216,29 @@ export abstract class VoteCore extends TransactionCore {
    */
   public static encodeVoteWeight(weight: bigint): Uint8Array {
     return arrayify(hexlify(normalizeVoteWeight(weight)));
+  }
+
+  // The chain requires a 33-byte compressed weight key and a 65-byte signature; Buffer.from(…, 'hex')
+  // silently truncates at the first non-hex character, so validate before encoding.
+  private static encodeWeightCertificate(certificate: CspWeightCertificate): CAWeightCertificate {
+    if (typeof certificate !== 'object' || certificate === null) {
+      throw new Error('Invalid weight certificate: expected { weightKey, signature } as returned by cspSign');
+    }
+    return CAWeightCertificate.fromPartial({
+      weightKey: this.decodeWeightCertificateField(certificate.weightKey, 'weightKey', 33),
+      signature: this.decodeWeightCertificateField(certificate.signature, 'signature', 65),
+    });
+  }
+
+  private static decodeWeightCertificateField(value: unknown, name: string, length: number): Uint8Array {
+    if (typeof value !== 'string' || !/^(0x)?([0-9a-fA-F]{2})+$/.test(value)) {
+      throw new Error(`Invalid weight certificate: ${name} must be a hex string`);
+    }
+    const bytes = Buffer.from(strip0x(value), 'hex');
+    if (bytes.length !== length) {
+      throw new Error(`Invalid weight certificate: ${name} must be ${length} bytes, got ${bytes.length}`);
+    }
+    return new Uint8Array(bytes);
   }
 
   public static encodeCspCaBundle(bundle: CAbundle) {

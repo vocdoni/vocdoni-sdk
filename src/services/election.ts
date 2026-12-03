@@ -126,7 +126,7 @@ export class ElectionService extends Service implements ElectionServicePropertie
       return Promise.resolve(
         electionInfo.voteMode?.anonymous
           ? new PublishedCensus(censusRoot, censusURL, CensusType.UNKNOWN)
-          : new CspCensus(censusRoot, censusURL)
+          : new CspCensus(censusRoot, censusURL, electionInfo.census.censusOrigin)
       );
     }
     return this.buildPublishedCensus(electionInfo);

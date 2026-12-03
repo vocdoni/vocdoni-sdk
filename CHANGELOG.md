@@ -36,6 +36,18 @@ are unchanged.
 ### Added
 
 - `randomUUID` in the common utils.
+- `CspWeightCertificate` type (`{ weightKey, signature }`) for V3 per-election-key CSP elections. `cspSign` populates it from the server response when the CSP returns both `weightKey` and `weightCertificate`; it is carried by `CspSignature`, `CspVote`, and `CspCensusProof` and encoded into `ProofCA.weightCertificate` when submitting a vote.
+- When submitting a CSP vote, the `ProofCA` type defaults to `ECDSA_BLIND` when the vote carries a weight certificate, to `ECDSA` on `OFF_CHAIN_CA_V3_ECDSA` elections, and to `ECDSA_BLIND_PIDSALTED` otherwise. A weight certificate combined with a non-`ECDSA_BLIND` type is rejected.
+- `OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND` census origins: added to the string-valued `CensusTypeEnum` (API election info) and to `CensusOrigin` (`5` and `6` on the wire). Both are recognized as CSP origins by `Census.isCspCensusOrigin` and `Census.censusTypeFromCensusOrigin`. Note: `createElection` continues to produce `OFF_CHAIN_CA_V2` elections; V3 origins are for reading the CSP elections the saas-backend publishes on vochain-sequencer.
+- `CspSignature.proofType` carries the proof type the CSP dictates (e.g. `ECDSA_BLIND` for `OFF_CHAIN_CA_V3_BLIND` elections). `cspVote` uses it automatically when no explicit `proof_type` argument is given, so callers don't need to look up the right enum value. An unknown string from the server throws instead of silently building a vote the chain would reject.
+- `CspCensus` takes an optional `censusOrigin` (exposed as `census.censusOrigin`), set when fetching an election, so votes on V3 CSP elections are checked before they are sent: an `OFF_CHAIN_CA_V3_BLIND` vote without the weight certificate from `cspSign` (e.g. built from a plain signature string) throws, and a weight certificate on any other origin throws.
+- Weight certificates are validated before encoding: `weightKey` must be a 33-byte and `signature` a 65-byte hex string.
+
+### Changed
+
+- `cspVote` throws when an explicit `proof_type` conflicts with the proof type dictated by the CSP, or is not `ECDSA_BLIND` while the signature carries a weight certificate, instead of building a vote the chain rejects.
+- `cspSign` treats empty `weightKey`, `weightCertificate` and `proofType` strings in the CSP response as absent, and only accepts the four known proof type names (prototype names like `constructor` are rejected as unknown).
+- Errors from building a vote envelope now include the underlying reason in the message (`The poll vote envelope could not be generated: <reason>`); the original error is still available as `cause`.
 
 ## [0.10.0] - 2026-10-01
 

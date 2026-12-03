@@ -2,7 +2,7 @@ import { Service, ServiceProperties } from './service';
 import { CensusType, ICensusParticipant, PlainCensus, WeightedCensus } from '../types';
 import { CensusAPI, CensusStillNotPublished, ICensusImportResponse, ICensusPublishResponse } from '../api';
 import invariant from 'tiny-invariant';
-import { CspProofType } from './csp';
+import { CspProofType, CspWeightCertificate } from './csp';
 import { delay, randomUUID } from '../util/common';
 
 interface CensusServiceProperties {
@@ -61,6 +61,7 @@ export type CensusImportExport = {
  * @property {string} address
  * @property {string} signature
  * @property {bigint} weight
+ * @property {CspWeightCertificate} weightCertificate
  */
 export type CspCensusProof = {
   type?: number;
@@ -68,6 +69,7 @@ export type CspCensusProof = {
   signature: string;
   weight?: bigint;
   proof_type?: CspProofType;
+  weightCertificate?: CspWeightCertificate;
 };
 
 export class CensusService extends Service implements CensusServiceProperties {

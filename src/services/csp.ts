@@ -19,6 +19,29 @@ export enum CspProofType {
   ECDSA_BLIND_PIDSALTED = ProofCA_Type.ECDSA_BLIND_PIDSALTED,
 }
 
+// Map from the string names the CSP wire protocol sends to the numeric enum values the SDK uses.
+const CSP_PROOF_TYPE_NAMES: Partial<Record<string, CspProofType>> = {
+  ECDSA: CspProofType.ECDSA,
+  ECDSA_PIDSALTED: CspProofType.ECDSA_PIDSALTED,
+  ECDSA_BLIND: CspProofType.ECDSA_BLIND,
+  ECDSA_BLIND_PIDSALTED: CspProofType.ECDSA_BLIND_PIDSALTED,
+};
+
+// own-property lookup, so names like `constructor` or `__proto__` don't resolve to prototype members
+function cspProofTypeFromName(name: string): CspProofType | undefined {
+  return Object.prototype.hasOwnProperty.call(CSP_PROOF_TYPE_NAMES, name) ? CSP_PROOF_TYPE_NAMES[name] : undefined;
+}
+
+/**
+ * A weight certificate returned by a V3 per-election-key CSP: the 33-byte compressed weight key and
+ * the 65-byte signature by the election key over the certificate message that binds the weight key
+ * to one election and one vote weight. Both are hex strings.
+ */
+export type CspWeightCertificate = {
+  weightKey: string;
+  signature: string;
+};
+
 /**
  * A CSP signature together with the weight it was signed for (`undefined` if unweighted).
  *
@@ -26,17 +49,27 @@ export enum CspProofType {
  * both and `cspVote` accepts them together: the weight travels with the signature wherever it goes.
  * To send it elsewhere as JSON (bigints are not JSON-serializable), serialize the weight with
  * `weight.toString()`: `cspVote` also accepts the weight as a decimal string.
+ *
+ * On V3 per-election-key elections the CSP additionally returns `proofType` and `weightCertificate`,
+ * which `cspVote` uses automatically so callers don't need to look up the right enum value.
  */
 export type CspSignature = {
   signature: string;
   weight?: bigint;
+  weightCertificate?: CspWeightCertificate;
+  proofType?: CspProofType;
 };
 
 /**
  * What `cspVote` accepts as a signature: a `CspSignature` as returned by `cspSign`, or one rebuilt from
  * JSON, where the weight was serialized with `weight.toString()` (or as a safe-integer number).
  */
-export type CspSignatureInput = { signature: string; weight?: bigint | number | string };
+export type CspSignatureInput = {
+  signature: string;
+  weight?: bigint | number | string;
+  weightCertificate?: CspWeightCertificate;
+  proofType?: CspProofType;
+};
 
 export class CspService extends Service implements CspServiceProperties {
   public info: ICspInfoResponse;
@@ -101,14 +134,30 @@ export class CspService extends Service implements CspServiceProperties {
     const signedWeight = weight == null ? undefined : normalizeVoteWeight(weight);
     const { hexBlinded: blindedPayload, userSecretData } = getBlindedPayload(electionId, token, address, signedWeight);
 
-    const { signature: blindSignature } = await CspAPI.sign(
-      this.url,
-      electionId,
-      this.info.signatureType[0],
-      blindedPayload,
-      token
-    );
-    return { signature: CensusBlind.unblind(blindSignature, userSecretData), weight: signedWeight };
+    const response = await CspAPI.sign(this.url, electionId, this.info.signatureType[0], blindedPayload, token);
+    const unblinded = CensusBlind.unblind(response.signature, userSecretData);
+
+    // A V3 per-election-key CSP returns both weightKey and weightCertificate together; having only one
+    // of the two is a protocol error. Empty strings are treated as absent, like a missing field.
+    const weightKey = response.weightKey || undefined;
+    const weightCertificateSignature = response.weightCertificate || undefined;
+    const hasKey = weightKey != null;
+    const hasCert = weightCertificateSignature != null;
+    if (hasKey !== hasCert) {
+      throw new Error('CSP response has weightKey without weightCertificate or vice versa');
+    }
+    const weightCertificate = hasKey ? { weightKey, signature: weightCertificateSignature } : undefined;
+
+    let proofType: CspProofType | undefined;
+    const proofTypeName = response.proofType || undefined;
+    if (proofTypeName != null) {
+      proofType = cspProofTypeFromName(proofTypeName);
+      if (proofType == null) {
+        throw new Error(`Unknown CSP proof type: ${proofTypeName}`);
+      }
+    }
+
+    return { signature: unblinded, weight: signedWeight, weightCertificate, proofType };
   }
 
   cspVote(vote: Vote, signature: string | CspSignatureInput, proof_type?: CspProofType, weight?: bigint): CspVote {
@@ -125,7 +174,7 @@ export class CspService extends Service implements CspServiceProperties {
    *
    * @param vote - The vote to be cast
    * @param signature - The (unblinded) CSP signature, either as returned by `cspSign` or as a hex string
-   * @param proof_type - The CSP proof type
+   * @param proof_type - The CSP proof type; defaults to the type the CSP dictated, and must match it when both are given
    * @param weight - The vote weight; defaults to the weight carried by `signature`, if any
    */
   static cspVote(
@@ -153,7 +202,27 @@ export class CspService extends Service implements CspServiceProperties {
       );
     }
 
-    const cspVote = new CspVote(vote.votes, signature.signature, proof_type, signedWeight);
+    // the CSP signature is only valid for the proof type the CSP signed it for, so an explicit
+    // proof_type may only repeat it, never override it
+    if (proof_type != null && signature.proofType != null && proof_type !== signature.proofType) {
+      throw new Error(
+        `The proof_type (${CspProofType[proof_type]}) conflicts with the proof type dictated by the CSP ` +
+          `(${CspProofType[signature.proofType]}). Omit proof_type to use the CSP's.`
+      );
+    }
+    if (signature.weightCertificate != null && proof_type != null && proof_type !== CspProofType.ECDSA_BLIND) {
+      throw new Error(
+        'A weight certificate is only valid on an ECDSA_BLIND proof: omit proof_type or pass ECDSA_BLIND'
+      );
+    }
+    const effectiveProofType = proof_type ?? signature.proofType;
+    const cspVote = new CspVote(
+      vote.votes,
+      signature.signature,
+      effectiveProofType,
+      signedWeight,
+      signature.weightCertificate
+    );
     cspVote.memo = vote.memo;
     return cspVote;
   }
