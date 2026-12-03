@@ -1,9 +1,13 @@
 import { CAbundle, ProofCA, ProofCA_Type } from '@vocdoni/proto/vochain';
 import { VoteCore } from '../../../../src/core/vote';
 import { CspProofType } from '../../../../src/services/csp';
+import { CspCensus, Vote } from '../../../../src/types';
+import { CensusTypeEnum } from '../../../../src/api/election';
 
 const ELECTION_ID = '934234098f1c8d4b7d0c73f2f6b0d2b3a2f7b0e1c2d3e4f5a6b7c8d9e0f1a2b3';
 const ADDRESS = '0x0000000000000000000000000000000000000001';
+const CENSUS_ROOT = '0x02' + 'a1'.repeat(32);
+const CSP_URL = 'https://csp.example/v1';
 
 describe('Vote core tests', () => {
   describe('encodeVoteWeight', () => {
@@ -87,6 +91,97 @@ describe('Vote core tests', () => {
       );
     });
 
+    it('should require the weight certificate on OFF_CHAIN_CA_V3_BLIND elections', () => {
+      const proof = { address: ADDRESS, signature: PROOF_SIG, weight: 42n };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof, CensusTypeEnum.OFF_CHAIN_CA_V3_BLIND)).toThrow(
+        'OFF_CHAIN_CA_V3_BLIND elections require the weight certificate'
+      );
+    });
+
+    it('should produce ECDSA_BLIND on OFF_CHAIN_CA_V3_BLIND elections with a weight certificate', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: WEIGHT_KEY, signature: WEIGHT_SIG },
+      };
+      const ca = VoteCore.cspProofCA(ELECTION_ID, proof, CensusTypeEnum.OFF_CHAIN_CA_V3_BLIND);
+      expect(ca.type).toBe(ProofCA_Type.ECDSA_BLIND);
+    });
+
+    it('should default to ECDSA on OFF_CHAIN_CA_V3_ECDSA elections', () => {
+      const proof = { address: ADDRESS, signature: PROOF_SIG, weight: 42n };
+      const ca = VoteCore.cspProofCA(ELECTION_ID, proof, CensusTypeEnum.OFF_CHAIN_CA_V3_ECDSA);
+      expect(ca.type).toBe(ProofCA_Type.ECDSA);
+    });
+
+    it('should throw when a weight certificate is given on OFF_CHAIN_CA_V3_ECDSA elections', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: WEIGHT_KEY, signature: WEIGHT_SIG },
+      };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof, CensusTypeEnum.OFF_CHAIN_CA_V3_ECDSA)).toThrow(
+        'A weight certificate is only valid on OFF_CHAIN_CA_V3_BLIND elections'
+      );
+    });
+
+    it('should default to ECDSA_BLIND_PIDSALTED on OFF_CHAIN_CA_V2 elections without a certificate', () => {
+      const proof = { address: ADDRESS, signature: PROOF_SIG, weight: 42n };
+      const ca = VoteCore.cspProofCA(ELECTION_ID, proof, CensusTypeEnum.OFF_CHAIN_CA_V2);
+      expect(ca.type).toBe(ProofCA_Type.ECDSA_BLIND_PIDSALTED);
+    });
+
+    it('should reject a weight certificate given as a plain string', () => {
+      const proof = { address: ADDRESS, signature: PROOF_SIG, weight: 42n, weightCertificate: 'abcd' as any };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof)).toThrow(
+        'Invalid weight certificate: expected { weightKey, signature }'
+      );
+    });
+
+    it('should reject a non-hex weightKey', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: '02' + 'zz'.repeat(32), signature: WEIGHT_SIG },
+      };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof)).toThrow('weightKey must be a hex string');
+    });
+
+    it('should reject a weightKey that is not 33 bytes', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: '11'.repeat(32), signature: WEIGHT_SIG },
+      };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof)).toThrow('weightKey must be 33 bytes, got 32');
+    });
+
+    it('should reject a weight certificate signature that is not 65 bytes', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: WEIGHT_KEY, signature: '22'.repeat(64) },
+      };
+      expect(() => VoteCore.cspProofCA(ELECTION_ID, proof)).toThrow('signature must be 65 bytes, got 64');
+    });
+
+    it('should accept a 0x-prefixed weightKey and signature', () => {
+      const proof = {
+        address: ADDRESS,
+        signature: PROOF_SIG,
+        weight: 42n,
+        weightCertificate: { weightKey: '0x' + WEIGHT_KEY, signature: '0x' + WEIGHT_SIG },
+      };
+      const ca = VoteCore.cspProofCA(ELECTION_ID, proof);
+      expect(Buffer.from(ca.weightCertificate.weightKey).toString('hex')).toBe(WEIGHT_KEY);
+      expect(Buffer.from(ca.weightCertificate.signature).toString('hex')).toBe(WEIGHT_SIG);
+    });
+
     it('should round-trip the weight certificate through protobuf encoding', () => {
       const proof = {
         address: ADDRESS,
@@ -98,6 +193,24 @@ describe('Vote core tests', () => {
       const decoded = ProofCA.decode(ProofCA.encode(ca).finish());
       expect(Buffer.from(decoded.weightCertificate.weightKey).toString('hex')).toBe(WEIGHT_KEY);
       expect(Buffer.from(decoded.weightCertificate.signature).toString('hex')).toBe(WEIGHT_SIG);
+    });
+  });
+
+  describe('generateVoteTransaction', () => {
+    it('should surface the reason when a V3_BLIND vote lacks its certificate', () => {
+      const election = {
+        id: ELECTION_ID,
+        census: new CspCensus(CENSUS_ROOT, CSP_URL, CensusTypeEnum.OFF_CHAIN_CA_V3_BLIND),
+      };
+      expect(() =>
+        VoteCore.generateVoteTransaction(
+          election as any,
+          { address: ADDRESS, signature: '33'.repeat(65) },
+          new Vote([1])
+        )
+      ).toThrow(
+        'The poll vote envelope could not be generated: OFF_CHAIN_CA_V3_BLIND elections require the weight certificate'
+      );
     });
   });
 

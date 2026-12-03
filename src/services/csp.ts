@@ -27,6 +27,11 @@ const CSP_PROOF_TYPE_NAMES: Partial<Record<string, CspProofType>> = {
   ECDSA_BLIND_PIDSALTED: CspProofType.ECDSA_BLIND_PIDSALTED,
 };
 
+// own-property lookup, so names like `constructor` or `__proto__` don't resolve to prototype members
+function cspProofTypeFromName(name: string): CspProofType | undefined {
+  return Object.prototype.hasOwnProperty.call(CSP_PROOF_TYPE_NAMES, name) ? CSP_PROOF_TYPE_NAMES[name] : undefined;
+}
+
 /**
  * A weight certificate returned by a V3 per-election-key CSP: the 33-byte compressed weight key and
  * the 65-byte signature by the election key over the certificate message that binds the weight key
@@ -133,20 +138,22 @@ export class CspService extends Service implements CspServiceProperties {
     const unblinded = CensusBlind.unblind(response.signature, userSecretData);
 
     // A V3 per-election-key CSP returns both weightKey and weightCertificate together; having only one
-    // of the two is a protocol error.
-    const hasKey = response.weightKey != null;
-    const hasCert = response.weightCertificate != null;
+    // of the two is a protocol error. Empty strings are treated as absent, like a missing field.
+    const weightKey = response.weightKey || undefined;
+    const weightCertificateSignature = response.weightCertificate || undefined;
+    const hasKey = weightKey != null;
+    const hasCert = weightCertificateSignature != null;
     if (hasKey !== hasCert) {
       throw new Error('CSP response has weightKey without weightCertificate or vice versa');
     }
-    const weightCertificate =
-      hasKey && hasCert ? { weightKey: response.weightKey, signature: response.weightCertificate } : undefined;
+    const weightCertificate = hasKey ? { weightKey, signature: weightCertificateSignature } : undefined;
 
     let proofType: CspProofType | undefined;
-    if (response.proofType != null) {
-      proofType = CSP_PROOF_TYPE_NAMES[response.proofType];
+    const proofTypeName = response.proofType || undefined;
+    if (proofTypeName != null) {
+      proofType = cspProofTypeFromName(proofTypeName);
       if (proofType == null) {
-        throw new Error(`Unknown CSP proof type: ${response.proofType}`);
+        throw new Error(`Unknown CSP proof type: ${proofTypeName}`);
       }
     }
 
@@ -167,7 +174,7 @@ export class CspService extends Service implements CspServiceProperties {
    *
    * @param vote - The vote to be cast
    * @param signature - The (unblinded) CSP signature, either as returned by `cspSign` or as a hex string
-   * @param proof_type - The CSP proof type
+   * @param proof_type - The CSP proof type; defaults to the type the CSP dictated, and must match it when both are given
    * @param weight - The vote weight; defaults to the weight carried by `signature`, if any
    */
   static cspVote(
@@ -195,7 +202,19 @@ export class CspService extends Service implements CspServiceProperties {
       );
     }
 
-    // prefer the caller's explicit type; fall back to the type the CSP dictated
+    // the CSP signature is only valid for the proof type the CSP signed it for, so an explicit
+    // proof_type may only repeat it, never override it
+    if (proof_type != null && signature.proofType != null && proof_type !== signature.proofType) {
+      throw new Error(
+        `The proof_type (${CspProofType[proof_type]}) conflicts with the proof type dictated by the CSP ` +
+          `(${CspProofType[signature.proofType]}). Omit proof_type to use the CSP's.`
+      );
+    }
+    if (signature.weightCertificate != null && proof_type != null && proof_type !== CspProofType.ECDSA_BLIND) {
+      throw new Error(
+        'A weight certificate is only valid on an ECDSA_BLIND proof: omit proof_type or pass ECDSA_BLIND'
+      );
+    }
     const effectiveProofType = proof_type ?? signature.proofType;
     const cspVote = new CspVote(
       vote.votes,

@@ -25,15 +25,19 @@ describe('Census origin mapping tests', () => {
     expect(Census.isCspCensusOrigin('OFF_CHAIN_CA_V3_BLIND')).toBe(true);
   });
 
-  it.each(['OFF_CHAIN_CA', 'OFF_CHAIN_CA_V2'])('should build a CspCensus for a %s election', async (censusOrigin) => {
-    const service = new ElectionService({});
-    const census = await (service as any).buildCensus({
-      census: { censusOrigin, censusRoot: CENSUS_ROOT, censusURL: CENSUS_URL },
-    });
-    expect(census).toBeInstanceOf(CspCensus);
-    expect(census.type).toEqual(CensusType.CSP);
-    expect(census.censusURI).toEqual(CENSUS_URL);
-  });
+  it.each(['OFF_CHAIN_CA', 'OFF_CHAIN_CA_V2', 'OFF_CHAIN_CA_V3_ECDSA', 'OFF_CHAIN_CA_V3_BLIND'])(
+    'should build a CspCensus for a %s election',
+    async (censusOrigin) => {
+      const service = new ElectionService({});
+      const census = await (service as any).buildCensus({
+        census: { censusOrigin, censusRoot: CENSUS_ROOT, censusURL: CENSUS_URL },
+      });
+      expect(census).toBeInstanceOf(CspCensus);
+      expect(census.type).toEqual(CensusType.CSP);
+      expect(census.censusURI).toEqual(CENSUS_URL);
+      expect(census.censusOrigin).toEqual(censusOrigin);
+    }
+  );
 
   it('should read Merkle tree origins as a weighted census, and anonymous ones as unknown', () => {
     expect(Census.censusTypeFromCensusOrigin('OFF_CHAIN_TREE_WEIGHTED')).toEqual(CensusType.WEIGHTED);

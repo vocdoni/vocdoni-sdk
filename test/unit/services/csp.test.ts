@@ -194,6 +194,36 @@ describe('Csp service unit tests', () => {
       const vote = buildService().cspVote(new Vote([1]), signed);
       expect((vote as CspVote).weightCertificate).toEqual({ weightKey: WEIGHT_KEY, signature: WEIGHT_CERT });
     });
+
+    it('should treat empty weightKey and weightCertificate as absent', async () => {
+      mockedSign.mockResolvedValue({ signature: 'blinded-signature', weightKey: '', weightCertificate: '' } as any);
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token');
+      expect(signed.weightCertificate).toBeUndefined();
+    });
+
+    it('should throw when only weightCertificate is non-empty', async () => {
+      mockedSign.mockResolvedValue({
+        signature: 'blinded-signature',
+        weightKey: '',
+        weightCertificate: WEIGHT_CERT,
+      } as any);
+      await expect(buildService().cspSign(ELECTION_ID, ADDRESS, 'token')).rejects.toThrow(
+        'CSP response has weightKey without weightCertificate or vice versa'
+      );
+    });
+
+    it('should reject an explicit non-ECDSA_BLIND proof_type with a weight certificate', async () => {
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token', 42n);
+      expect(() => CspService.cspVote(new Vote([1]), signed, CspProofType.ECDSA_BLIND_PIDSALTED)).toThrow(
+        'A weight certificate is only valid on an ECDSA_BLIND proof'
+      );
+    });
+
+    it('should accept an explicit ECDSA_BLIND proof_type with a weight certificate', async () => {
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token', 42n);
+      const vote = CspService.cspVote(new Vote([1]), signed, CspProofType.ECDSA_BLIND);
+      expect(vote.proof_type).toBe(CspProofType.ECDSA_BLIND);
+    });
   });
 
   describe('CspService proofType', () => {
@@ -226,8 +256,38 @@ describe('Csp service unit tests', () => {
       expect(vote.proof_type).toBe(CspProofType.ECDSA);
     });
 
-    it('should let an explicit proof_type override the CSP proofType', async () => {
+    it('should treat an empty proofType as absent', async () => {
+      mockedSign.mockResolvedValue({ signature: 'blinded-signature', proofType: '' } as any);
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token');
+      expect(signed.proofType).toBeUndefined();
+    });
+
+    it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+      'should throw on the prototype member name %s',
+      async (name) => {
+        mockedSign.mockResolvedValue({ signature: 'blinded-signature', proofType: name } as any);
+        await expect(buildService().cspSign(ELECTION_ID, ADDRESS, 'token')).rejects.toThrow(
+          `Unknown CSP proof type: ${name}`
+        );
+      }
+    );
+
+    it('should reject an explicit proof_type that conflicts with the CSP proofType', async () => {
       mockedSign.mockResolvedValue({ signature: 'blinded-signature', proofType: 'ECDSA' } as any);
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token');
+      expect(() => CspService.cspVote(new Vote([1]), signed, CspProofType.ECDSA_PIDSALTED)).toThrow(
+        'conflicts with the proof type dictated by the CSP'
+      );
+    });
+
+    it('should accept an explicit proof_type that matches the CSP proofType', async () => {
+      mockedSign.mockResolvedValue({ signature: 'blinded-signature', proofType: 'ECDSA' } as any);
+      const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token');
+      const vote = CspService.cspVote(new Vote([1]), signed, CspProofType.ECDSA);
+      expect(vote.proof_type).toBe(CspProofType.ECDSA);
+    });
+
+    it('should use an explicit proof_type when the CSP dictates none', async () => {
       const signed = await buildService().cspSign(ELECTION_ID, ADDRESS, 'token');
       const vote = CspService.cspVote(new Vote([1]), signed, CspProofType.ECDSA_PIDSALTED);
       expect(vote.proof_type).toBe(CspProofType.ECDSA_PIDSALTED);
