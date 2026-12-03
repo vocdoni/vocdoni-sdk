@@ -77,7 +77,7 @@ export function withVoteMinimums(
     'Cost exponent cannot be greater than ' + MAX_COST_EXPONENT_WITH_MIN_TOTAL_COST + ' when min total cost is set'
   );
   if (minTotalCost > 0 && options.maxValue > 0) {
-    const maxReachableCost = highestBallotCost(options, ballot.uniqueValues, minTotalCost);
+    const maxReachableCost = highestBallotCost(options, ballot.uniqueValues, minValue, minTotalCost);
     invariant(
       BigInt(minTotalCost) <= maxReachableCost,
       'Min total cost (' +
@@ -112,16 +112,22 @@ export function withVoteMinimums(
 }
 
 /**
- * The highest Σ value^costExponent of a ballot with values up to maxValue. Without unique values every field takes
- * maxValue; with unique values the best ballot takes the k highest distinct values, k = min(maxCount, maxValue + 1).
+ * The highest Σ value^costExponent of a ballot with values in [minValue, maxValue]. Without unique values every field
+ * takes maxValue; with unique values the best ballot takes the k highest distinct values,
+ * k = min(maxCount, maxValue - minValue + 1).
  * The sum stops once it reaches minTotalCost, which is all the caller compares it with.
  */
-function highestBallotCost(options: VoteOptions, uniqueValues: boolean, minTotalCost: number): bigint {
+function highestBallotCost(
+  options: VoteOptions,
+  uniqueValues: boolean,
+  minValue: number,
+  minTotalCost: number
+): bigint {
   const exponent = BigInt(options.costExponent);
   if (!uniqueValues) {
     return BigInt(options.maxCount) * BigInt(options.maxValue) ** exponent;
   }
-  const distinctValues = Math.min(options.maxCount, options.maxValue + 1);
+  const distinctValues = Math.min(options.maxCount, options.maxValue - minValue + 1);
   // 0^0 = 1, so every distinct value costs 1 and the sum needs no loop
   if (exponent === BigInt(0)) {
     return BigInt(distinctValues);

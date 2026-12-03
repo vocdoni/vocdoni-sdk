@@ -183,6 +183,18 @@ describe('Ballot minimums', () => {
         'Min total cost (5) cannot be greater than the highest reachable ballot cost (4)'
       );
     });
+    it('should only count values from min value up when bounding unique ballots', () => {
+      const params = { uniqueChoices: true, maxCount: 3, maxValue: 5, minValue: 5, minTotalCost: 10 };
+      const election = Election.from(baseParams(params));
+      election.addQuestion('Q', 'D', choices);
+      expect(() => election.generateVoteOptions()).toThrow(
+        'Min total cost (10) cannot be greater than the highest reachable ballot cost (5)'
+      );
+      election.voteType.minValue = 4;
+      expect(() => election.generateVoteOptions()).toThrow('highest reachable ballot cost (9)');
+      election.voteType.minValue = 3;
+      expect(election.generateVoteOptions()).toMatchObject({ minValue: 3, minTotalCost: 10 });
+    });
     it('should skip the reachable cost check when there is no max value', () => {
       const quadratic = QuadraticElection.from({ ...baseParams({ minTotalCost: 50 }), useCensusWeightAsBudget: true });
       quadratic.addQuestion('Q', 'D', choices);
