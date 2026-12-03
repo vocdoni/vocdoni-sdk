@@ -9,6 +9,7 @@ import {
   getElectionMetadataTemplate,
 } from '../metadata';
 import { Vote } from '../vote';
+import { checkVoteMinimums, withVoteMinimums } from './minimums';
 
 export interface IQuadraticElectionParametersInfo extends IElectionParameters {
   minStep?: number;
@@ -86,7 +87,10 @@ export class QuadraticElection extends UnpublishedElection {
     const maxTotalCost = this.useCensusWeightAsBudget ? 0 : this.maxBudget;
     const costExponent = this.quadraticCost;
 
-    return { maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent };
+    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType, {
+      uniqueValues: false,
+      fullBallot: true,
+    });
   }
 
   public generateEnvelopeType(): object {
@@ -134,6 +138,8 @@ export class QuadraticElection extends UnpublishedElection {
         throw new Error('Not full budget used');
       }
     }
+
+    checkVoteMinimums(vote, voteType);
   }
 
   get minStep(): number {

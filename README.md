@@ -258,9 +258,16 @@ const election = Election.from({
     maxVoteOverwrites: 0, // number of times a vote can be overwritten
     costFromWeight: false, // for cuadrating voting
     costExponent: 10000, // for cuadrating voting
+    minValue: 0, // smallest value of every ballot field (0 = no minimum)
+    minTotalCost: 0, // smallest sum of value^costExponent of a ballot (0 = no minimum; needs costExponent <= 8)
   }
 })
 ~~~
+
+`minValue` and `minTotalCost` need a vochain-sequencer node: vocdoni-node does not know these fields, ignores them, and creates the election without minimums. Creating an election with minimums throws when:
+
+- the chain refuses it too: `minValue > maxValue` (with `maxValue > 0`), `minTotalCost > maxTotalCost` (with `maxTotalCost > 0`), or `costExponent > 8` with `minTotalCost > 0`;
+- the SDK refuses it before sending: a `minTotalCost` above the highest cost a ballot can reach (a cost window between `minTotalCost` and `maxTotalCost` that no ballot lands in is not detected), a `minValue` that makes every full ballot cost more than `maxTotalCost`, a negative, non-integer or above `4294967295` minimum (it does not fit the uint32 proto field), or, when a minimum is set, a negative or non-integer `maxCount`, `maxValue`, `costExponent` or `maxTotalCost`.
 
 Of course, you will also need some questions in this voting process, how would people
 vote otherwise?

@@ -9,6 +9,7 @@ import {
   getElectionMetadataTemplate,
 } from '../metadata';
 import { Vote } from '../vote';
+import { checkVoteMinimums, withVoteMinimums } from './minimums';
 import invariant from 'tiny-invariant';
 
 export interface IMultiChoiceElectionParameters extends IElectionParameters {
@@ -72,7 +73,10 @@ export class MultiChoiceElection extends UnpublishedElection {
     const maxTotalCost = 0;
     const costExponent = this.voteType.costExponent;
 
-    return { maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent };
+    return withVoteMinimums({ maxCount, maxValue, maxVoteOverwrites, maxTotalCost, costExponent }, this.voteType, {
+      uniqueValues: !this.canRepeatChoices,
+      fullBallot: false,
+    });
   }
 
   public generateEnvelopeType(): object {
@@ -93,7 +97,7 @@ export class MultiChoiceElection extends UnpublishedElection {
       properties: {
         canAbstain: this.canAbstain,
         abstainValues: [...new Array(this.canAbstain ? (this.canRepeatChoices ? 1 : this.maxNumberOfChoices) : 0)].map(
-          (_v, index) => String(index + this.questions[0].choices.length)
+          (_v, index) => String(index + (this.questions[0]?.choices.length ?? 0))
         ),
         repeatChoice: this.canRepeatChoices,
         numChoices: {
@@ -124,6 +128,8 @@ export class MultiChoiceElection extends UnpublishedElection {
         throw new Error('Invalid choice value');
       }
     });
+
+    checkVoteMinimums(vote, voteType);
   }
 
   get maxNumberOfChoices(): number {
