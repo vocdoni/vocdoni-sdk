@@ -1208,12 +1208,6 @@ describe('Election integration tests', () => {
     expect(estimateCost).toBeGreaterThanOrEqual(lowerCost(realCost));
     expect(estimateCost).toBeLessThan(upperCost(realCost));
 
-    election.electionType.anonymous = true;
-    realCost = await client.calculateElectionCost(election);
-    estimateCost = await client.estimateElectionCost(election);
-    expect(estimateCost).toBeGreaterThanOrEqual(lowerCost(realCost));
-    expect(estimateCost).toBeLessThan(upperCost(realCost));
-
     election.electionType.secretUntilTheEnd = true;
     realCost = await client.calculateElectionCost(election);
     estimateCost = await client.estimateElectionCost(election);

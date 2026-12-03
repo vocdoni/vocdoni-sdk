@@ -17,11 +17,13 @@ are unchanged.
 - **[BREAKING]** Anonymous (zk) voting. vochain-sequencer rejects anonymous elections and answers `410` on
   `/siks/*` and `/chain/info/circuit`. Removed `ZkAPI`, `AnonymousService`, `AnonymousVote`,
   `CensusType.ANONYMOUS`, `client.fetchCircuits` / `client.setCircuits`, `ChainAPI.circuits` / `ChainAPI.circuit`,
-  `AccountCore.generateRegisterSIKTransaction`, the `sik` field of account info, the `temporarySecretIdentity`
+  `IChainGetCircuitResponse`, `IChainGetInfoResponse.circuitConfigurationTag`, the `ZkProof` and `ChainCircuits`
+  types, `AccountCore.generateRegisterSIKTransaction`, the `sik` field of account info, the `temporarySecretIdentity`
   election option, the `GET_SIGNATURE` and `CALC_ZK_PROOF` vote steps, and the `snarkjs`, `circomlibjs`,
   `wasmbuilder`, `wasmcurves`, `blake2b`, `readable-stream` and `web-worker` dependencies. Anonymous elections
-  stay readable: `fetchElection` returns them with a census of type `CensusType.UNKNOWN`. Creating an anonymous
-  election or voting on one throws before anything is sent.
+  stay readable: `fetchElection` returns them, and any election whose census type the SDK no longer knows, with a
+  census of type `CensusType.UNKNOWN`, and `votesLeftCount` / `isAbleToVote` report no votes left for them.
+  Creating an anonymous election or voting on one throws before anything is sent.
 - **[BREAKING]** `createAccount` takes only `account` and `faucetPackage` (and `createAccountInfo` drops
   `signedSikPayload` and `password`): account creation asks the signer for the transaction signature only.
 - **[BREAKING]** `WalletAPI`. vochain-sequencer answers `410` on the `/wallet` routes. `CensusService` generates
