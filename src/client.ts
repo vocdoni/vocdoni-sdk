@@ -458,7 +458,9 @@ export class VocdoniSDKClient {
       election.maxCensusSize || election.census.type !== CensusType.CSP,
       'CSP Census needs a max census size set in the election'
     );
-    invariant(!election.electionType.anonymous, 'Anonymous elections are not supported');
+    if (election.electionType.anonymous) {
+      throw new Error('Anonymous elections are not supported');
+    }
 
     const chainData = await this.chainService.fetchChainData();
 
@@ -758,8 +760,9 @@ export class VocdoniSDKClient {
 
     const election = await this.fetchElection(settings.electionId);
 
-    if (election.electionType.anonymous && !settings?.voteId) {
-      throw Error('This function cannot be used without a vote identifier for an anonymous election');
+    // anonymous voting is not supported, so an anonymous election has no votes left to cast
+    if (election.electionType.anonymous) {
+      return 0;
     }
 
     const isInCensus = await this.isInCensus({ electionId: election.id });
@@ -769,11 +772,7 @@ export class VocdoniSDKClient {
 
     return this.wallet
       .getAddress()
-      .then((address) =>
-        this.voteService.info(
-          election.electionType.anonymous ? settings.voteId : keccak256(address.toLowerCase() + election.id)
-        )
-      )
+      .then((address) => this.voteService.info(keccak256(address.toLowerCase() + election.id)))
       .then((voteInfo) => election.voteType.maxVoteOverwrites - voteInfo.overwriteCount)
       .catch(() => election.voteType.maxVoteOverwrites + 1);
   }
