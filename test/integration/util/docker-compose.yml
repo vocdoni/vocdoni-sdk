@@ -14,35 +14,53 @@ x-common: &common
 # but they do not (yet), so we need to pass them as cmdline args
 
 services:
+  vocone-pg:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: voconed
+      POSTGRES_PASSWORD: voconed
+      POSTGRES_DB: voconed
+    # Each `up` starts a fresh chain.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voconed -d voconed"]
+      interval: 2s
+      retries: 30
+
   voconed:
-    image: "vocdoni/vocdoni-node:main"
-    entrypoint: "/app/voconed"
-    command: |
-      --setTxCosts --txCosts ${VOCONED_TXCOSTS}
-      --fundedAccounts ${FAUCET_ACCOUNT}:${FAUCET_ACCOUNT_FUNDS}
-    # voconed will fund FAUCET_ACCOUNT so that faucet packages signed by vocfaucet actually work
+    # Private image: pulling it needs `docker login ghcr.io` with a token that can read vocdoni packages.
+    image: "${VOCONED_IMAGE:-ghcr.io/vocdoni/vocdoni-sequencer:main}"
+    # Migrate the schema and hand the term to this node: a new database waits for a promote before its first block.
+    entrypoint: ["/bin/sh", "-c", "/app/voconed migrate && /app/voconed promote --wait=false && exec /app/voconed"]
+    depends_on:
+      vocone-pg:
+        condition: service_healthy
+    # The remaining VOCONED_* flags come from .env.
+    environment:
+      VOCONED_PG_DSN: postgres://voconed:voconed@vocone-pg:5432/voconed?sslmode=disable
+      # block signing key; a public throwaway key for the local chain
+      VOCONED_KEYMANAGER: "1111111111111111111111111111111111111111111111111111111111111111"
+      VOCONED_PG_REPLICAWAIT: "off"
+      VOCONED_HA_HOLDER: local
+      VOCONED_LISTENHOST: 0.0.0.0
+      # funds FAUCET_ACCOUNT so that faucet packages signed by vocfaucet actually work
+      VOCONED_CHAIN_FUNDEDACCOUNTS: ${FAUCET_ACCOUNT}:${FAUCET_ACCOUNT_FUNDS}
     ports:
-      - "127.0.0.1:${VOCONED_HOST_PORT:-9095}:${VOCONED_PORT}"
-    volumes:
-      # Caches the zk circuit artifacts downloaded on first boot, so repeated
-      # local `up` cycles skip the download entirely. `down -v` drops it.
-      - voconed_run:/app/run
+      - "127.0.0.1:${VOCONED_HOST_PORT:-9095}:${VOCONED_LISTENPORT}"
     restart: on-failure
     healthcheck:
-      # The generous window exists because voconed's first boot downloads the zk
-      # circuit artifacts, and its own deadline on that download is 300s: a
-      # shorter window cannot survive even one slow-but-recoverable fetch.
-      test: ['CMD', 'curl', '-sf', 'http://localhost:${VOCONED_PORT}${VOCONED_URLPATH}/chain/info']
+      test: ['CMD', 'curl', '-sf', 'http://localhost:${VOCONED_LISTENPORT}${VOCONED_URLPATH}/chain/info']
       interval: 3s
-      retries: 120
-      start_period: 60s
+      retries: 40
+      start_period: 10s
     <<: *common
 
   blind-csp:
     # Overridable via BLINDCSP_IMAGE so CI/local runs can pin a preview image
     # without editing this file. Default keeps `up` working out of the box
     # against the upstream image.
-    image: "${BLINDCSP_IMAGE:-vocdoni/blind-csp:master}"
+    image: "${BLINDCSP_IMAGE:-ghcr.io/vocdoni/blind-csp:master}"
     command: |
       --key ${BLINDCSP_PRIVKEY}
     ports:
@@ -64,6 +82,3 @@ services:
     ports:
       - "127.0.0.1:${VOCFAUCET_HOST_PORT:-8085}:${FAUCET_LISTENPORT}"
     <<: *common
-
-volumes:
-  voconed_run:
