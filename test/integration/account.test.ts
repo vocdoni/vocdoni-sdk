@@ -1,5 +1,5 @@
 import { Wallet } from '@ethersproject/wallet';
-import { Account, FaucetAPI, strip0x, VocdoniSDKClient } from '../../src';
+import { Account, ChainAPI, FaucetAPI, strip0x, VocdoniSDKClient } from '../../src';
 // @ts-ignore
 import { clientParams, setFaucetURL } from './util/client.params';
 
@@ -128,7 +128,7 @@ describe('Account integration tests', () => {
     });
   }, 75000);
   it('should send tokens from one account to another', async () => {
-    const SEND_TX_COST = 1; // Ideally should be dynamic
+    const SEND_TX_COST = (await ChainAPI.txCosts(client.url)).costs.SendTokens;
     const TOKENS_AMOUNT = 10;
 
     const accountInfo = await client.createAccount();
