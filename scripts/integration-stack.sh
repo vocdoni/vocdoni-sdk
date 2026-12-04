@@ -129,10 +129,8 @@ cmd_up() {
   fi
   compose up -d
 
-  # The 450s ceiling covers voconed's first-boot zk circuit download (its own
-  # deadline on that download is 300s) plus one restart. Do not tighten it.
   echo "== waiting for voconed to be healthy" >&2
-  wait_container_healthy voconed 450
+  wait_container_healthy voconed 180
   echo "== waiting for the API, faucet and CSP to answer" >&2
   wait_url_answers "$API_URL/chain/info" "voconed API" 60
   wait_url_answers "$FAUCET_URL" "vocfaucet" 60

@@ -30,3 +30,5 @@ The stack publishes on `127.0.0.1` ports 9095 (voconed), 5000 (blind-csp) and
 8085 (vocfaucet); override `VOCONED_HOST_PORT`, `BLINDCSP_HOST_PORT` or
 `VOCFAUCET_HOST_PORT` if any of them clash. Container configuration lives in
 `test/integration/util/docker-compose.yml` + `test/integration/util/.env`.
+The voconed image (`ghcr.io/vocdoni/vocdoni-sequencer`) is private: run
+`docker login ghcr.io` with a token that can read vocdoni packages first.

@@ -38,10 +38,28 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
+
+      # ghcr.io/vocdoni/vocdoni-sequencer is private; the package grants this repo read access.
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Logs out before any dependency or test code runs, so none of it can read the token.
+      - name: Pull images and print resolved digests
+        run: |
+          docker compose -f test/integration/util/docker-compose.yml pull -q
+          docker logout ghcr.io
+          docker compose -f test/integration/util/docker-compose.yml images
 
       - name: Use Node 18.x
         uses: actions/setup-node@v7
@@ -50,11 +68,6 @@ jobs:
 
       - name: Install deps
         run: yarn
-
-      - name: Print resolved image digests
-        run: |
-          docker compose -f test/integration/util/docker-compose.yml pull -q
-          docker compose -f test/integration/util/docker-compose.yml images
 
       - name: Start docker stack (voconed, blind-csp, vocfaucet)
         run: scripts/integration-stack.sh up # appends API_URL & friends to GITHUB_ENV
