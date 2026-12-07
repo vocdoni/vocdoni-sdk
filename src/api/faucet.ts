@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API } from './api';
 
 enum FaucetAPIMethods {
@@ -32,7 +32,7 @@ export abstract class FaucetAPI extends API {
    * @param address - Address to send the tokens to
    */
   public static collect(url: string, address: string): Promise<IFaucetCollectResponse> {
-    return axios
+    return http
       .get<IFaucetCollectResponse>(url + FaucetAPIMethods.CLAIM + '/' + address)
       .then((response) => response.data)
       .catch(this.isApiError);

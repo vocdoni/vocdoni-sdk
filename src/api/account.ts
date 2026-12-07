@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API, PaginationResponse } from './api';
 import { AccountMetadata } from '../types';
 import { FetchAccountsParametersWithPagination } from '../services';
@@ -94,7 +94,7 @@ export abstract class AccountAPI extends API {
     params?: Partial<FetchAccountsParametersWithPagination>
   ): Promise<IAccountsListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IAccountsListResponse>(url + AccountAPIMethods.LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -107,7 +107,7 @@ export abstract class AccountAPI extends API {
    * @param accountId - The account we want the info from
    */
   public static info(url: string, accountId: string): Promise<IAccountInfoResponse> {
-    return axios
+    return http
       .get<IAccountInfoResponse>(url + AccountAPIMethods.INFO.replace('{accountId}', accountId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -120,7 +120,7 @@ export abstract class AccountAPI extends API {
    * @param accountId - The account we want the info from
    */
   public static metadata(url: string, accountId: string): Promise<AccountMetadata> {
-    return axios
+    return http
       .get<AccountMetadata>(url + AccountAPIMethods.METADATA.replace('{accountId}', accountId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -134,7 +134,7 @@ export abstract class AccountAPI extends API {
    * @param metadata - The base64 encoded metadata JSON object
    */
   public static setInfo(url: string, payload: string, metadata: string): Promise<IAccountSetInfoResponse> {
-    return axios
+    return http
       .post<IAccountSetInfoResponse>(url + AccountAPIMethods.SET_INFO, { txPayload: payload, metadata })
       .then((response) => response.data)
       .catch(this.isApiError);

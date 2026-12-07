@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API } from './api';
 
 enum FileAPIMethods {
@@ -28,7 +28,7 @@ export abstract class FileAPI extends API {
    * @returns promised IFileCIDResponse
    */
   public static cid(url: string, payload: string): Promise<IFileCIDResponse> {
-    return axios
+    return http
       .post<IFileCIDResponse>(url + FileAPIMethods.CID, { payload })
       .then((response) => response.data)
       .catch(this.isApiError);

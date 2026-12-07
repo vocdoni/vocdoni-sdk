@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { CensusType } from '../types';
 import { strip0x } from '../util/common';
 import { API } from './api';
@@ -140,7 +140,7 @@ export abstract class CensusAPI extends API {
    * @param type - Type of census to be created
    */
   public static create(url: string, authToken: string, type: CensusType): Promise<ICensusCreateResponse> {
-    return axios
+    return http
       .post<ICensusCreateResponse>(url + CensusAPIMethods.CREATE + '/' + type, null, {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -167,7 +167,7 @@ export abstract class CensusAPI extends API {
       weight?: bigint;
     }>
   ): Promise<ICensusAddResponse> {
-    return axios
+    return http
       .post<ICensusAddResponse>(
         url + CensusAPIMethods.ADD.replace('{id}', censusId),
         {
@@ -195,7 +195,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static publishSync(url: string, authToken: string, censusId: string): Promise<ICensusPublishResponse> {
-    return axios
+    return http
       .post<ICensusPublishResponse>(url + CensusAPIMethods.PUBLISH.replace('{id}', censusId), null, {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -214,7 +214,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static publishAsync(url: string, authToken: string, censusId: string): Promise<ICensusPublishAsyncResponse> {
-    return axios
+    return http
       .post<ICensusPublishAsyncResponse>(url + CensusAPIMethods.PUBLISH_ASYNC.replace('{id}', censusId), null, {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -233,7 +233,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static check(url: string, authToken: string, censusId: string): Promise<ICensusPublishResponse> {
-    return axios
+    return http
       .get<ICensusPublishResponse>(url + CensusAPIMethods.CHECK.replace('{id}', censusId), {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -257,7 +257,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static proof(url: string, censusId: string, key: string): Promise<ICensusProofResponse> {
-    return axios
+    return http
       .get<ICensusProofResponse>(url + CensusAPIMethods.PROOF.replace('{id}', censusId) + '/' + strip0x(key))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -272,7 +272,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static export(url: string, authToken: string, censusId: string): Promise<ICensusExportResponse> {
-    return axios
+    return http
       .get<ICensusExportResponse>(url + CensusAPIMethods.EXPORT.replace('{id}', censusId), {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -301,7 +301,7 @@ export abstract class CensusAPI extends API {
     rootHash: string,
     data: string
   ): Promise<ICensusImportResponse> {
-    return axios
+    return http
       .post<ICensusImportResponse>(
         url + CensusAPIMethods.IMPORT.replace('{id}', censusId),
         { type, rootHash, data },
@@ -324,7 +324,7 @@ export abstract class CensusAPI extends API {
    * @returns on success
    */
   public static delete(url: string, authToken: string, censusId: string): Promise<void> {
-    return axios
+    return http
       .delete<void>(url + CensusAPIMethods.DELETE.replace('{id}', censusId), {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -341,7 +341,7 @@ export abstract class CensusAPI extends API {
    * @param censusId - The census ID
    */
   public static size(url: string, censusId: string): Promise<ICensusSizeResponse> {
-    return axios
+    return http
       .get<ICensusSizeResponse>(url + CensusAPIMethods.SIZE.replace('{id}', censusId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -354,7 +354,7 @@ export abstract class CensusAPI extends API {
    * @param censusId - The census ID
    */
   public static weight(url: string, censusId: string): Promise<ICensusWeightResponse> {
-    return axios
+    return http
       .get<ICensusWeightResponse>(url + CensusAPIMethods.WEIGHT.replace('{id}', censusId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -367,7 +367,7 @@ export abstract class CensusAPI extends API {
    * @param censusId - The census ID
    */
   public static type(url: string, censusId: string): Promise<ICensusTypeResponse> {
-    return axios
+    return http
       .get<ICensusTypeResponse>(url + CensusAPIMethods.TYPE.replace('{id}', censusId))
       .then((response) => response.data)
       .catch(this.isApiError);

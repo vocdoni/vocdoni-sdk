@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { AllElectionStatus, ElectionMetadata, ElectionStatus } from '../types';
 import { API, PaginationResponse } from './api';
 import { FetchElectionsParametersWithPagination } from '../services';
@@ -336,7 +336,7 @@ export abstract class ElectionAPI extends API {
    * @param electionId - The identifier of the election
    */
   public static info(url: string, electionId: string): Promise<IElectionInfoResponse> {
-    return axios
+    return http
       .get<IElectionInfoResponse>(url + ElectionAPIMethods.INFO + '/' + electionId)
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -349,7 +349,7 @@ export abstract class ElectionAPI extends API {
    * @param electionId - The identifier of the election
    */
   public static keys(url: string, electionId: string): Promise<IElectionKeysResponse> {
-    return axios
+    return http
       .get<IElectionKeysResponse>(url + ElectionAPIMethods.KEYS.replace('{id}', electionId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -363,7 +363,7 @@ export abstract class ElectionAPI extends API {
    * @param metadata - The base64 encoded metadata JSON object
    */
   public static create(url: string, payload: string, metadata: string): Promise<IElectionCreateResponse> {
-    return axios
+    return http
       .post<IElectionCreateResponse>(url + ElectionAPIMethods.CREATE, { txPayload: payload, metadata })
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -385,7 +385,7 @@ export abstract class ElectionAPI extends API {
     delta: number = 0,
     envelopeType?: Partial<IVoteMode>
   ): Promise<IElectionNextIdResponse> {
-    return axios
+    return http
       .post<IElectionNextIdResponse>(url + ElectionAPIMethods.NEXT_ELECTION_ID, {
         organizationId,
         censusOrigin,
@@ -407,7 +407,7 @@ export abstract class ElectionAPI extends API {
     params?: Partial<FetchElectionsParametersWithPagination>
   ): Promise<IElectionListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IElectionListResponse>(url + ElectionAPIMethods.LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -431,7 +431,7 @@ export abstract class ElectionAPI extends API {
     anonymousVotes: boolean,
     maxVoteOverwrite: number
   ): Promise<IElectionCalculatePriceResponse> {
-    return axios
+    return http
       .post<IElectionCalculatePriceResponse>(url + ElectionAPIMethods.PRICE, {
         maxCensusSize,
         electionDuration,

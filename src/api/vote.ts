@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API, PaginationResponse } from './api';
 import { FetchVotesParametersWithPagination } from '../services';
 
@@ -127,7 +127,7 @@ export abstract class VoteAPI extends API {
    *
    */
   public static submit(url: string, payload: string): Promise<IVoteSubmitResponse> {
-    return axios
+    return http
       .post<IVoteSubmitResponse>(url + VoteAPIMethods.VOTE, { txPayload: payload })
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -141,7 +141,7 @@ export abstract class VoteAPI extends API {
    *
    */
   public static info(url: string, voteId: string): Promise<VoteInfoResponse> {
-    return axios
+    return http
       .get<VoteInfoResponse>(url + VoteAPIMethods.INFO.replace('{id}', voteId))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -155,7 +155,7 @@ export abstract class VoteAPI extends API {
    */
   public static list(url: string, params?: Partial<FetchVotesParametersWithPagination>): Promise<IVoteListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IVoteListResponse>(url + VoteAPIMethods.LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -171,7 +171,7 @@ export abstract class VoteAPI extends API {
    * @returns Return true if response has status 200
    */
   public static verify(url: string, electionId: string, voteId: string): Promise<boolean> {
-    return axios
+    return http
       .get(url + VoteAPIMethods.VERIFY.replace('{electionId}', electionId).replace('{voteId}', voteId))
       .then((response) => response.status === 200)
       .catch(this.isApiError);

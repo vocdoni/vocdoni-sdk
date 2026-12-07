@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API } from './api';
 
 enum RemoteSignerAPIMethods {
@@ -70,7 +70,7 @@ export abstract class RemoteSignerAPI extends API {
    * @param password - The password
    */
   public static login(url: string, email: string, password: string): Promise<IRemoteSignerLoginResponse> {
-    return axios
+    return http
       .post<IRemoteSignerLoginResponse>(url + RemoteSignerAPIMethods.LOGIN, { email, password })
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -83,7 +83,7 @@ export abstract class RemoteSignerAPI extends API {
    * @param authToken - Authentication token
    */
   public static refresh(url: string, authToken: string): Promise<IRemoteSignerRefreshResponse> {
-    return axios
+    return http
       .post<IRemoteSignerRefreshResponse>(url + RemoteSignerAPIMethods.REFRESH, null, {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -100,7 +100,7 @@ export abstract class RemoteSignerAPI extends API {
    * @param authToken - Authentication token
    */
   public static addresses(url: string, authToken: string): Promise<IRemoteSignerAddressesResponse> {
-    return axios
+    return http
       .get<IRemoteSignerAddressesResponse>(url + RemoteSignerAPIMethods.ADDRESSES, {
         headers: {
           Authorization: 'Bearer ' + authToken,
@@ -124,7 +124,7 @@ export abstract class RemoteSignerAPI extends API {
     address: string,
     payload: string
   ): Promise<IRemoteSignerSignTxResponse> {
-    return axios
+    return http
       .post<IRemoteSignerSignTxResponse>(
         url + RemoteSignerAPIMethods.SIGN_TX,
         { txPayload: payload, address },
@@ -152,7 +152,7 @@ export abstract class RemoteSignerAPI extends API {
     address: string,
     payload: string
   ): Promise<IRemoteSignerSignResponse> {
-    return axios
+    return http
       .post<IRemoteSignerSignResponse>(
         url + RemoteSignerAPIMethods.SIGN,
         { address, payload },

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { API, PaginationResponse } from './api';
 import { ErrTransactionNotFound } from './errors';
 import {
@@ -415,7 +415,7 @@ export abstract class ChainAPI extends API {
    * @param url - API endpoint URL
    */
   public static info(url: string): Promise<IChainGetInfoResponse> {
-    return axios
+    return http
       .get<IChainGetInfoResponse>(url + ChainAPIMethods.INFO)
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -427,7 +427,7 @@ export abstract class ChainAPI extends API {
    * @param url - API endpoint URL
    */
   public static costs(url: string): Promise<IChainGetCostsResponse> {
-    return axios
+    return http
       .get<IChainGetCostsResponse>(url + ChainAPIMethods.COSTS)
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -438,7 +438,7 @@ export abstract class ChainAPI extends API {
    * @param url - API endpoint URL
    */
   public static txCosts(url: string): Promise<IChainTxCosts> {
-    return axios
+    return http
       .get<IChainTxCosts>(url + ChainAPIMethods.TX_COSTS)
       .then((response) => {
         return response.data;
@@ -453,7 +453,7 @@ export abstract class ChainAPI extends API {
    * @param txHash - The transaction hash which we want to retrieve the info from
    */
   public static txInfo(url: string, txHash: string): Promise<Tx> {
-    return axios
+    return http
       .get<Tx>(url + ChainAPIMethods.TX_INFO.replace('{txHash}', txHash))
       .then((response) => {
         if (response.status === 204) {
@@ -471,7 +471,7 @@ export abstract class ChainAPI extends API {
    * @param payload - The transaction data payload
    */
   public static submitTx(url: string, payload: string): Promise<IChainSubmitTxResponse> {
-    return axios
+    return http
       .post<IChainSubmitTxResponse>(url + ChainAPIMethods.SUBMIT_TX, { payload })
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -488,7 +488,7 @@ export abstract class ChainAPI extends API {
     params?: Partial<FetchTransactionsParametersWithPagination>
   ): Promise<IChainTxListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IChainTxListResponse>(url + ChainAPIMethods.TX_LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -505,7 +505,7 @@ export abstract class ChainAPI extends API {
     params?: Partial<FetchTransfersParametersWithPagination>
   ): Promise<IChainTransfersListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IChainTransfersListResponse>(url + ChainAPIMethods.TRANSFERS + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -522,7 +522,7 @@ export abstract class ChainAPI extends API {
     params?: Partial<FetchFeesParametersWithPagination>
   ): Promise<IChainFeesListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IChainFeesListResponse>(url + ChainAPIMethods.FEES_LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -539,7 +539,7 @@ export abstract class ChainAPI extends API {
     params?: Partial<FetchOrganizationParametersWithPagination>
   ): Promise<IChainOrganizationListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IChainOrganizationListResponse>(
         url + ChainAPIMethods.ORGANIZATION_LIST + (queryParams ? '?' + queryParams : '')
       )
@@ -553,7 +553,7 @@ export abstract class ChainAPI extends API {
    * @param url - API endpoint URL
    */
   public static validatorsList(url: string): Promise<IChainValidatorsListResponse> {
-    return axios
+    return http
       .get<IChainValidatorsListResponse>(url + ChainAPIMethods.VALIDATORS_LIST)
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -566,7 +566,7 @@ export abstract class ChainAPI extends API {
    * @param hash - block hash
    */
   public static blockInfoHash(url: string, hash: string): Promise<IChainBlockInfoResponse> {
-    return axios
+    return http
       .get<IChainBlockInfoResponse>(url + ChainAPIMethods.BLOCK_INFO_HASH.replace('{blockHash}', hash))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -579,7 +579,7 @@ export abstract class ChainAPI extends API {
    * @param height - block height
    */
   public static blockInfoHeight(url: string, height: number): Promise<IChainBlockInfoResponse> {
-    return axios
+    return http
       .get<IChainBlockInfoResponse>(url + ChainAPIMethods.BLOCK_INFO_HEIGHT.replace('{blockHeight}', height.toString()))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -596,7 +596,7 @@ export abstract class ChainAPI extends API {
     params?: Partial<FetchBlocksParametersWithPagination>
   ): Promise<IChainBlocksListResponse> {
     const queryParams = this.createQueryParams(params);
-    return axios
+    return http
       .get<IChainBlocksListResponse>(url + ChainAPIMethods.BLOCK_LIST + (queryParams ? '?' + queryParams : ''))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -608,7 +608,7 @@ export abstract class ChainAPI extends API {
    * @param timeStamp - unix format timestamp
    */
   public static dateToBlock(url: string, timeStamp: number): Promise<IDateToBlockResponse> {
-    return axios
+    return http
       .get<IDateToBlockResponse>(url + ChainAPIMethods.DATE_TO_BLOCK.replace('{timestamp}', String(timeStamp)))
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -622,7 +622,7 @@ export abstract class ChainAPI extends API {
    * @return {Promise<IBlockToDateResponse>}
    */
   public static blockToDate(url: string, height: number): Promise<IBlockToDateResponse> {
-    return axios
+    return http
       .get<IBlockToDateResponse>(url + ChainAPIMethods.BLOCK_TO_DATE.replace('{height}', String(height)))
       .then((response) => response.data)
       .catch(this.isApiError);

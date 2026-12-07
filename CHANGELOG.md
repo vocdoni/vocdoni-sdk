@@ -35,6 +35,7 @@ are unchanged.
 
 ### Added
 
+- GET requests answered with 503 or 429 are retried up to 3 times, after the `Retry-After` delay or an exponential backoff with jitter. The node answers 503 for transient read failures, such as a read landing while a block is committed. The SDK uses its own axios instance, so the host app's global axios is not affected.
 - `randomUUID` in the common utils.
 - `CspWeightCertificate` type (`{ weightKey, signature }`) for V3 per-election-key CSP elections. `cspSign` populates it from the server response when the CSP returns both `weightKey` and `weightCertificate`; it is carried by `CspSignature`, `CspVote`, and `CspCensusProof` and encoded into `ProofCA.weightCertificate` when submitting a vote.
 - When submitting a CSP vote, the `ProofCA` type defaults to `ECDSA_BLIND` when the vote carries a weight certificate, to `ECDSA` on `OFF_CHAIN_CA_V3_ECDSA` elections, and to `ECDSA_BLIND_PIDSALTED` otherwise. A weight certificate combined with a non-`ECDSA_BLIND` type is rejected.
