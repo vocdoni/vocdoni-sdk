@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { http } from './http';
 import { strip0x } from '../util/common';
 import { API } from './api';
 
@@ -98,7 +98,7 @@ export abstract class CspAPI extends API {
    *
    */
   public static info(url: string): Promise<ICspInfoResponse> {
-    return axios
+    return http
       .get<ICspInfoResponse>(url + CspAPIMethods.INFO)
       .then((response) => response.data)
       .catch(this.isApiError);
@@ -125,7 +125,7 @@ export abstract class CspAPI extends API {
     data: Array<any>,
     authToken?: string
   ): Promise<ICspIntermediateStepResponse | ICspFinalStepResponse> {
-    return axios
+    return http
       .post<ICspIntermediateStepResponse | ICspFinalStepResponse>(
         url + CspAPIMethods.STEP + '/' + strip0x(electionId) + '/' + signatureType + '/' + authType + '/' + stepNr,
         authToken ? { authToken, authData: data } : { authData: data }
@@ -151,7 +151,7 @@ export abstract class CspAPI extends API {
     payload: string,
     token: string
   ): Promise<ICspSignResponse> {
-    return axios
+    return http
       .post<ICspSignResponse>(
         url + CspAPIMethods.SIGN.replace('{id}', electionId).replace('{signatureType}', signatureType),
         { payload, token }
