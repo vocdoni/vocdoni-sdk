@@ -84,7 +84,8 @@ describe('Census Service tests', () => {
   }, 40000);
   it('should create a big census by batches and return the correct information', async () => {
     const numVotes = 10000;
-    const service = new CensusService({ url: URL, chunk_size: CENSUS_CHUNK_SIZE, async: { async: true, wait: 3000 } });
+    // Below CENSUS_CHUNK_SIZE until vocdoni/vocdoni-sequencer#206: a full chunk's commit outlasts voconed's 5 s timeout.
+    const service = new CensusService({ url: URL, chunk_size: 2048, async: { async: true, wait: 3000 } });
     const census = new PlainCensus();
 
     // Adding not random addresses for testing purposes
