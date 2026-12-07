@@ -69,9 +69,12 @@ describe('Vote API tests', () => {
     }).rejects.toThrow(ErrElectionNotStarted);
 
     let publishedElection;
+    // Polls once per block: a tight loop trips voconed's load shedding, which drops the connection.
+    // RESULTS counts too: it can replace ENDED between two polls, and votes are refused by end time either way.
     do {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       publishedElection = await client.fetchElection(electionId);
-    } while (publishedElection.status !== ElectionStatus.ENDED);
+    } while (![ElectionStatus.ENDED, ElectionStatus.RESULTS].includes(publishedElection.status));
 
     await expect(async () => {
       await client.submitVote(vote);
