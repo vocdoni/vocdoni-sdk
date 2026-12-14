@@ -31,7 +31,6 @@ import {
   CENSUS_ASYNC_WAIT_TIME,
   CENSUS_CHUNK_SIZE,
   EXPLORER_URL,
-  FAUCET_URL,
   TX_WAIT_OPTIONS,
 } from './util/constants';
 import {
@@ -99,7 +98,7 @@ type CensusOptions = {
  * @property {string | null } api_url API url location
  * @property {Wallet | Signer | RemoteSigner | null} wallet `Wallet` or `Signer` object from `ethersproject` library
  * @property {string | null} electionId Required by other methods like `submitVote` or `createElection`.
- * @property {FaucetOptions | null} faucet Specify custom Faucet options
+ * @property {FaucetOptions | null} faucet Custom faucet options; without `url`, account methods need a faucet package
  */
 export type ClientOptions = {
   env: EnvOptions;
@@ -162,7 +161,7 @@ export class VocdoniSDKClient {
       },
     });
     this.faucetService = new FaucetService({
-      url: opts.faucet?.url ?? FAUCET_URL[opts.env] ?? undefined,
+      url: opts.faucet?.url,
       token_limit: opts.faucet?.token_limit,
     });
     this.electionService = new ElectionService({
@@ -276,8 +275,8 @@ export class VocdoniSDKClient {
    * Creates an account with information.
    * @category Account
    *
-   * @param options - Additional options,
-   * like extra information of the account, or the faucet package string.
+   * @param options - Additional options, like extra information of the account,
+   * or the faucet package string, required unless `faucet.url` is set.
    */
   async createAccountInfo(options: { account: Account; faucetPackage?: string }): Promise<AccountData> {
     invariant(this.wallet, 'No wallet or signer set');
@@ -357,7 +356,7 @@ export class VocdoniSDKClient {
    * @category Account
    *
    * @param options - Additional options, like extra information of the account,
-   * or the faucet package string
+   * or the faucet package string, required for a new account unless `faucet.url` is set.
    */
   createAccount(options?: { account?: Account; faucetPackage?: string }): Promise<AccountData> {
     invariant(this.wallet, 'No wallet or signer set');
@@ -404,9 +403,9 @@ export class VocdoniSDKClient {
   }
 
   /**
-   * Calls the faucet to get new tokens. Under development environments, if no faucet package is provided, one is created and tokens are allocated.
+   * Collects the tokens of a faucet package.
    *
-   * @param faucetPackage - The faucet package
+   * @param faucetPackage - The faucet package, required unless `faucet.url` is set
    * @returns Account data information updated with new balance
    */
   collectFaucetTokens(faucetPackage?: string): Promise<AccountData> {
@@ -999,7 +998,7 @@ export class VocdoniSDKClient {
   }
 
   /**
-   * Fetches a faucet payload. Only for development.
+   * Fetches a faucet package from `faucet.url`; rejects when no faucet URL is set.
    *
    */
   fetchFaucetPayload(): Promise<string> {
