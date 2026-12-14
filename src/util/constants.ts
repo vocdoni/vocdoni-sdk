@@ -16,12 +16,6 @@ export const EXPLORER_URL = {
   prod: 'https://explorer.vote',
 };
 
-export const FAUCET_URL = {
-  dev: 'https://api-dev.faucet.vocdoni.net/v2',
-  stg: 'https://api-stg.faucet.vocdoni.net/v2',
-  prod: 'https://api-faucet.vocdoni.io/v2',
-};
-
 export const TX_WAIT_OPTIONS = {
   retry_time: 5000,
   attempts: 6,

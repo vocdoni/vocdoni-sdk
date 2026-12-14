@@ -32,8 +32,8 @@ You can test the SDK [here](https://vocdoni.github.io/vocdoni-sdk/).
 ![Live preview](./docs/images/cra.png)
 
 > **No funds needed in your wallet**: Metamask or Walletconnect are only used for
-> signing transactions that are sent to the Vocdoni chain! Testing tokens in `dev`
-> environment are automatically sent from faucet once the account is created.
+> signing transactions that are sent to the Vocdoni chain! Vocdoni tokens come
+> from a faucet package passed when the account is created.
 
 See [examples](#examples) for more examples.
 
@@ -116,7 +116,7 @@ our blockchain (vochain):
 
 ~~~ts
 (async () => {
-  const info = await client.createAccount()
+  const info = await client.createAccount({ faucetPackage: "<b64string>" })
   console.log(info) // will show account information
 })();
 ~~~
@@ -125,7 +125,8 @@ The `createAccount` method will try to fetch an existing account first and, if
 it does not exist, it will register it against the blockchain.
 
 The account to be registered will be the one of the signer specified in the
-constructor.
+constructor. A new account needs a faucet package, see
+[Vocdoni tokens](#vocdoni-tokens-faucet--balance).
 
 You can safely use `createAccount` to fetch any account information, but you can
 also decide to just fetch it, without falling back to an account registration:
@@ -159,16 +160,17 @@ The `createAccount` also accepts some information about the account:
       { key: 'someEmptyData', value: {} },
     ],
   });
-  const info = await client.createAccount({ account })
+  const info = await client.createAccount({ account, faucetPackage: "<b64string>" })
 })();
 ~~~
 
 ### Vocdoni tokens; faucet & balance
 
 Accounts require Vocdoni tokens in order to be able to register against our
-blockchain. The process above will automatically fetch some tokens from a faucet
-**under development**. For production environments, you should contact us (Vocdoni)
-for a byte64 string faucet, and specify it when creating your account:
+blockchain. Tokens come in a faucet package, a base64 string handed out by the
+Vocdoni SaaS backend or the sequencer (contact us to get one). Pass it when
+creating your account; without it, `createAccount` throws an error saying a
+faucet package is required:
 
 ~~~ts
 (async () => {
@@ -181,20 +183,16 @@ for a byte64 string faucet, and specify it when creating your account:
 Accounts also require Vocdoni tokens in order to create new processes.
 
 You can check the balance thanks to the previous methods (`createAccount` and/or
-`fetchAccountInfo`) and, under development, you can request new tokens thanks
-to the included faucet:
+`fetchAccountInfo`) and top it up with another faucet package:
 
 ~~~ts
 (async () => {
-  const info = await client.createAccount()
+  const info = await client.createAccount({ faucetPackage: "<b64string>" })
   if (info.balance === 0) {
-    await client.collectFaucetTokens()
+    await client.collectFaucetTokens("<another b64string>")
   }
 })();
 ~~~
-
-> Note: the `collectFaucetTokens` method only works under development environment
-> and for accounts with not enough tokens to create new processes.
 
 ### Creating a voting process
 

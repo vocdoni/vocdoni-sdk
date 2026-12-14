@@ -1,6 +1,6 @@
 import { Wallet } from '@ethersproject/wallet';
-import { EnvOptions, VocdoniSDKClient } from '../../../src';
-import { API_URL, FAUCET_URL, TX_WAIT_OPTIONS } from '../../../src/util/constants';
+import { Account, EnvOptions, VocdoniSDKClient } from '../../../src';
+import { API_URL, TX_WAIT_OPTIONS } from '../../../src/util/constants';
 
 describe('Client tests', () => {
   it('should have the correct type', () => {
@@ -10,7 +10,7 @@ describe('Client tests', () => {
   it('should have the correct default values for development environment', () => {
     const client = new VocdoniSDKClient({ env: EnvOptions.DEV });
     expect(client.url).toEqual(API_URL.dev);
-    expect(client.faucetService.url).toEqual(FAUCET_URL.dev);
+    expect(client.faucetService.url).toBeUndefined();
     expect(client.faucetService.token_limit).toBeUndefined();
     expect(client.chainService.txWait.retryTime).toEqual(TX_WAIT_OPTIONS.retry_time);
     expect(client.chainService.txWait.attempts).toEqual(TX_WAIT_OPTIONS.attempts);
@@ -18,7 +18,7 @@ describe('Client tests', () => {
   it('should have the correct default values for staging environment', () => {
     const client = new VocdoniSDKClient({ env: EnvOptions.STG });
     expect(client.url).toEqual(API_URL.stg);
-    expect(client.faucetService.url).toEqual(FAUCET_URL.stg);
+    expect(client.faucetService.url).toBeUndefined();
     expect(client.faucetService.token_limit).toBeUndefined();
     expect(client.chainService.txWait.retryTime).toEqual(TX_WAIT_OPTIONS.retry_time);
     expect(client.chainService.txWait.attempts).toEqual(TX_WAIT_OPTIONS.attempts);
@@ -26,7 +26,7 @@ describe('Client tests', () => {
   it('should have the correct default values for production environment', () => {
     const client = new VocdoniSDKClient({ env: EnvOptions.PROD });
     expect(client.url).toEqual(API_URL.prod);
-    expect(client.faucetService.url).toEqual(FAUCET_URL.prod);
+    expect(client.faucetService.url).toBeUndefined();
     expect(client.faucetService.token_limit).toBeUndefined();
     expect(client.chainService.txWait.retryTime).toEqual(TX_WAIT_OPTIONS.retry_time);
     expect(client.chainService.txWait.attempts).toEqual(TX_WAIT_OPTIONS.attempts);
@@ -41,6 +41,11 @@ describe('Client tests', () => {
     await expect(async () => {
       await client.fetchFaucetPayload();
     }).rejects.toThrow('No wallet or signer set');
+  });
+  it('should require a faucet package when no faucet URL is set', async () => {
+    const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: Wallet.createRandom() });
+    await expect(client.fetchFaucetPayload()).rejects.toThrow('A faucet package is required');
+    await expect(client.createAccountInfo({ account: new Account() })).rejects.toThrow('A faucet package is required');
   });
   it('should calculate the deterministic wallet based on data', async () => {
     const w1 = VocdoniSDKClient.generateWalletFromData('test');

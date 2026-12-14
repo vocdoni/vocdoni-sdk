@@ -1,5 +1,4 @@
 import { Service, ServiceProperties } from './service';
-import invariant from 'tiny-invariant';
 import { FaucetAPI } from '../api';
 import { Buffer } from 'buffer';
 
@@ -27,6 +26,9 @@ export type FaucetPackage = {
 
 export type FaucetOptions = FaucetServiceParameters;
 
+const FAUCET_PACKAGE_REQUIRED =
+  'A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)';
+
 export class FaucetService extends Service implements FaucetServiceProperties {
   public token_limit: number;
 
@@ -41,13 +43,16 @@ export class FaucetService extends Service implements FaucetServiceProperties {
   }
 
   /**
-   * Fetches a faucet payload. Only for development.
+   * Fetches a faucet package from the faucet at `url`. There is no default faucet:
+   * without `url` it rejects, and callers must pass a faucet package instead.
    *
    * @param address - The address where to send the tokens
    * @returns The encoded faucet package
    */
   fetchPayload(address: string): Promise<string> {
-    invariant(this.url, 'No faucet URL');
+    if (!this.url) {
+      return Promise.reject(new Error(FAUCET_PACKAGE_REQUIRED));
+    }
     return FaucetAPI.collect(this.url, address).then((data) => data.faucetPackage);
   }
 
