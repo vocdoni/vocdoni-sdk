@@ -32,7 +32,7 @@ jobs:
       IS_DRYRUN: ${{ steps.getinfo.outputs.is_dryrun }}         ## yes|not
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
@@ -73,7 +73,7 @@ jobs:
       contents: write
     steps:
       - name: Set Github Tag via API
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             await github.rest.git.createRef({
@@ -94,12 +94,12 @@ jobs:
       id-token: write   ## required for npm trusted publishing (OIDC) and provenance
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Setup NodeJS (build)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 18.x
 
@@ -110,7 +110,7 @@ jobs:
 
       ## Trusted publishing needs npm >= 11.5.1, which doesn't run on node 18
       - name: Setup NodeJS (publish)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.x
           registry-url: https://registry.npmjs.org
@@ -130,7 +130,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
@@ -157,7 +157,7 @@ jobs:
 
       - name: Create a Github Release
         id: setrelease
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         if: ${{ steps.checkchangelog.outputs.matches_pattern == '1' }}
         with:
           tag_name: ${{ needs.prepare.outputs.RELEASE_TAG }}
