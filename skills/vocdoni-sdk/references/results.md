@@ -30,7 +30,7 @@ Returns a `PublishedElection`. Important read-only fields:
 
 ## Reading tallies
 
-Tallies are strings (because counts are bigints), weighted by census weight. On a base `Election` (`single-choice-multiquestion`), `results[i][j]` is the tally for choice value `j` of question `i`:
+Tallies are strings (because counts are bigints), weighted by census weight, except on budget and quadratic elections with `useCensusWeightAsBudget`, where the weight is the budget and amounts are summed as cast. On a base `Election` (`single-choice-multiquestion`), `results[i][j]` is the tally for choice value `j` of question `i`:
 
 ```ts
 const e = await client.fetchElection(electionId);

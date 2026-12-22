@@ -31,7 +31,7 @@ A **ballot** is an array of natural numbers, one entry per field. Each entry is 
 
 So results are *not* a per-option vote count — they're a histogram over (field, value) pairs. To get a per-option tally, the client applies an interpretation (index-weighted or discrete-counting; see below).
 
-The exception is `maxValue = 0` (budget, quadratic): each row has a single column, and `results[i][0]` is the sum of the amounts voters gave to field `i`. That is already the per-option total.
+The exception is `maxValue = 0` (budget, quadratic): each row has a single column, and `results[i][0]` is the sum of the amounts voters gave to field `i`, each multiplied by the voter's census weight unless `costFromWeight` is set (then the weight is the budget and amounts are summed as cast). That is already the per-option total.
 
 ## Protocol parameters
 
@@ -182,7 +182,7 @@ Use only with the basic multi-question / single-choice configuration. Quadratic 
 
 ### Amounts — `maxValue = 0` (budget, quadratic)
 
-The chain does not build a histogram: it adds each ballot's value for field `i` into `results[i][0]`, the only column of the row. No aggregation is needed: `results[i][0]` is the total amount given to option `i`.
+The chain does not build a histogram: it adds each ballot's value for field `i`, times the voter's census weight (weight 1 when `costFromWeight` is set), into `results[i][0]`, the only column of the row. No aggregation is needed: `results[i][0]` is the total amount given to option `i`.
 
 ```
 ballots [1,0,3,2] × 10

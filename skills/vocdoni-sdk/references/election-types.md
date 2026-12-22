@@ -218,7 +218,8 @@ Voters/UIs read this from `publishedElection.resultsType` after fetching.
 `submitVote` does not check the ballot: it sends it as it is, and the chain enforces the rules. To check a ballot locally, call `checkVote` on the fetched election before `submitVote`:
 
 ```ts
-const election = await client.fetchElection(electionId);
+client.setElectionId(electionId); // submitVote reads the election id from the client
+const election = await client.fetchElection();
 election.checkVote(vote); // throws an Error if the ballot breaks a rule
 await client.submitVote(vote);
 ```
