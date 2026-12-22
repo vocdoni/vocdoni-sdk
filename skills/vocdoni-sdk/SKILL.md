@@ -149,3 +149,5 @@ CSP and election-type variants are specializations of this baseline — go to th
 ## The ballot protocol skill
 
 For protocol-level questions ("what shape is the vote array", "what does my result matrix mean", "what is `costExponent` *really*", "discrete vs index-weighted aggregation"), load the [[vocdoni-ballot-protocol]] skill, from the `vocdoni-ballot-protocol` plugin of the [vocdoni/skills](https://github.com/vocdoni/skills) marketplace. It encodes the on-chain data model the SDK serialises into — useful for debugging vote-shape errors and understanding why a given election variant constrains things the way it does.
+
+Claude Code installs that plugin together with this one. An npx install does not, so if the skill is missing, tell the user to run `npx @vocdoni/skills install --plugin vocdoni-ballot-protocol`.

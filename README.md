@@ -623,6 +623,7 @@ claude plugin install vocdoni-sdk@vocdoni
 
 # other agents that read a skills directory
 npx @vocdoni/skills install --plugin vocdoni-sdk
+npx @vocdoni/skills install --plugin vocdoni-ballot-protocol # ballot and results encoding; Claude Code installs it with vocdoni-sdk
 ~~~
 
 ## Roadmap
