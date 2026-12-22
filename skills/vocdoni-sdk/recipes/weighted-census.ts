@@ -24,9 +24,17 @@ async function waitForElectionReady(c: VocdoniSDKClient, id: string) {
 }
 
 async function main() {
-  const creator = Wallet.createRandom();
-  const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
-  await client.createAccount({ sik: false });
+  // A new account needs tokens: FAUCET_PACKAGE issued for the creator's address,
+  // or FAUCET_URL pointing to a faucet you run. There is no default faucet.
+  const creator = process.env.CREATOR_PRIVATE_KEY
+    ? new Wallet(process.env.CREATOR_PRIVATE_KEY)
+    : Wallet.createRandom();
+  const client = new VocdoniSDKClient({
+    env: EnvOptions.DEV,
+    wallet: creator,
+    faucet: { url: process.env.FAUCET_URL },
+  });
+  await client.createAccount({ faucetPackage: process.env.FAUCET_PACKAGE });
 
   // Voters with explicit weights (1, 2, 4, 8, 16 — geometric for visibility)
   const voters: Wallet[] = [];

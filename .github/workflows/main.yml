@@ -30,6 +30,9 @@ jobs:
       - name: Lint
         run: yarn lint
 
+      - name: Check skill recipes
+        run: yarn skills:check
+
       - name: Unit tests
         run: yarn test:unit --ci --coverage
 

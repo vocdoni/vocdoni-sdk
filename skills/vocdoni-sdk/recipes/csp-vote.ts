@@ -37,9 +37,17 @@ async function waitForElectionReady(c: VocdoniSDKClient, id: string) {
 
 async function main() {
   // 1. Creator side: build an election with a CspCensus
-  const creator = Wallet.createRandom();
-  const adminClient = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
-  await adminClient.createAccount({ sik: false });
+  // A new account needs tokens: FAUCET_PACKAGE issued for the creator's address,
+  // or FAUCET_URL pointing to a faucet you run. There is no default faucet.
+  const creator = process.env.CREATOR_PRIVATE_KEY
+    ? new Wallet(process.env.CREATOR_PRIVATE_KEY)
+    : Wallet.createRandom();
+  const adminClient = new VocdoniSDKClient({
+    env: EnvOptions.DEV,
+    wallet: creator,
+    faucet: { url: process.env.FAUCET_URL },
+  });
+  await adminClient.createAccount({ faucetPackage: process.env.FAUCET_PACKAGE });
 
   const census = new CspCensus(CSP_PUBKEY, CSP_URL);
 
@@ -48,6 +56,7 @@ async function main() {
     description: 'Only voters approved by the CSP can vote.',
     endDate: new Date(Date.now() + 60 * 60 * 1000),
     census,
+    maxCensusSize: 10, // required with a CspCensus: the most voters the election accepts
   });
   election.addQuestion('Approve?', '', [
     { title: 'Yes', value: 0 },
