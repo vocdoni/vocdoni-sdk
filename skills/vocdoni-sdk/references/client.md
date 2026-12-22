@@ -5,7 +5,7 @@ Companion to the [[vocdoni-sdk]] skill. Use this when setting up the main client
 ## Install
 
 ```sh
-npm i @vocdoni/sdk@0.10.0
+npm i @vocdoni/sdk
 # or yarn add / pnpm add
 ```
 
@@ -35,11 +35,11 @@ new VocdoniSDKClient(opts: ClientOptions)
 
 | Field         | Type                                          | Default                              | Notes                                                                                                                                |
 | ------------- | --------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `env`         | `EnvOptions`                                  | **required**                         | `EnvOptions.DEV` / `STG` / `PROD`. Determines all default URLs.                                                                      |
+| `env`         | `EnvOptions`                                  | **required**                         | `EnvOptions.DEV` / `STG` / `PROD`. Determines the default API and explorer URLs.                                                     |
 | `wallet`      | `Wallet \| Signer \| RemoteSigner`            | `undefined`                          | The signer used for every transaction. Can be set/replaced later via `client.wallet = …`.                                            |
 | `electionId`  | `string`                                      | `undefined`                          | Pre-binds an election ID so vote/check methods don't need it on every call. Also settable via `client.setElectionId(id)`.            |
 | `api_url`     | `string`                                      | env default                          | Override the API base URL. Most users never need this.                                                                               |
-| `faucet`      | `Partial<FaucetOptions>`                      | env default                          | Override faucet `url` / `token_limit`.                                                                                              |
+| `faucet`      | `Partial<FaucetOptions>`                      | none                                 | `{ url?, token_limit? }`. `url` is a faucet you run. There is no default faucet: without `url`, a new account needs a `faucetPackage` (`accounts.md`). |
 | `tx_wait`     | `{ retry_time?: number; attempts?: number }`  | `{ retry_time: 5000, attempts: 6 }`  | Transaction-confirmation polling. Total wall-clock cap ≈ `retry_time * attempts`.                                                    |
 | `census`      | `{ async?: boolean; wait_time?: number; chunk?: number }` | `{ async: true, wait_time: 5000, chunk: 8192 }` | Tuning for census creation/publish — chunk size, async polling cadence.                                                              |
 
@@ -47,21 +47,21 @@ new VocdoniSDKClient(opts: ClientOptions)
 
 ```ts
 enum EnvOptions {
-  DEV  = 'dev',   // testing; faucet auto-funds; recommended for development
-  STG  = 'stg',   // stable API; its faucet can fail (see removed-features.md); DEV for testing
-  PROD = 'prod',  // mainnet; faucet hands out only a small package, real budgets need a faucet package from a funded account
+  DEV  = 'dev',   // testing; recommended for development
+  STG  = 'stg',   // stable API
+  PROD = 'prod',  // mainnet
 }
 ```
 
 Default URLs per env:
 
-| Env    | API                              | Faucet                                  | Explorer                  |
-| ------ | -------------------------------- | --------------------------------------- | ------------------------- |
-| DEV    | `https://api-dev.vocdoni.net/v2` | `https://api-dev.faucet.vocdoni.net/v2` | `https://dev.explorer.vote` |
-| STG    | `https://api-stg.vocdoni.net/v2` | `https://api-stg.faucet.vocdoni.net/v2` | `https://stg.explorer.vote` |
-| PROD   | `https://api.vocdoni.io/v2`      | `https://api-faucet.vocdoni.io/v2`      | `https://explorer.vote`     |
+| Env    | API                              | Explorer                    |
+| ------ | -------------------------------- | --------------------------- |
+| DEV    | `https://api-dev.vocdoni.net/v2` | `https://dev.explorer.vote` |
+| STG    | `https://api-stg.vocdoni.net/v2` | `https://stg.explorer.vote` |
+| PROD   | `https://api.vocdoni.io/v2`      | `https://explorer.vote`     |
 
-Use DEV for testing; if the STG faucet fails, see `removed-features.md`. On PROD the faucet hands out only a small package; see `accounts.md`.
+Use DEV for testing. No env has a default faucet: a new account needs a faucet package on all three; see `accounts.md`.
 
 `client.explorerUrl` returns the explorer URL for the active env — useful for links in logs (`{explorerUrl}/processes/show/#/{electionId}` and `{explorerUrl}/verify/#/{voteId}`).
 
@@ -91,10 +91,9 @@ client.accountService    // AccountService
 client.electionService   // ElectionService
 client.voteService       // VoteService
 client.censusService     // CensusService
-client.anonymousService  // AnonymousService (anonymous voting, which the chain no longer supports)
 client.cspService        // CspService (blind-signature voting)
 client.chainService      // ChainService (chain data, txInfo, dateToBlock, etc.)
-client.faucetService     // FaucetService (faucet HTTP client; no env gating)
+client.faucetService     // FaucetService (HTTP client of faucet.url; rejects when no url is set)
 client.fileService       // FileService (calculateCID for IPFS)
 ```
 
@@ -149,6 +148,6 @@ console.log(client.explorerUrl); // https://dev.explorer.vote
 
 That's the only client setup most apps ever need. From here, go to:
 
-- `accounts.md` to fund and register the wallet on the vochain.
+- `accounts.md` to register the wallet on the vochain with a faucet package.
 - `census.md` to build a voter list.
 - `elections.md` to create your first election.

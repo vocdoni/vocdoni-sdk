@@ -1,6 +1,6 @@
 ---
 name: vocdoni-sdk
-description: Legacy. Use this skill when maintaining existing code that uses the legacy Vocdoni SDK (`@vocdoni/sdk`), the TypeScript client of the Vochain `/v2` API, now served by vocdoni-sequencer. Triggers on imports from `@vocdoni/sdk`, VocdoniSDKClient, EnvOptions.DEV/STG/PROD, Vochain accounts and the faucet, census classes (PlainCensus/WeightedCensus/CspCensus), election variants (approval / ranked / multichoice / budget / quadratic), CSP voting (cspStep, cspSign, CspVote, weighted CSP votes), vote memos, reading results, and upgrading to @vocdoni/sdk 0.10.0. Also use when old code calls something the chain dropped (AnonymousVote, SIKs, VocdoniCensus3Client, TokenCensus, RemoteSigner) and needs a replacement. New integrations do not use this SDK: they build on the Vocdoni Integrator SDK (`@vocdoni/api-client`, `@vocdoni/api-voting`) against the SaaS API, covered by the vocdoni-integrator-sdk skill.
+description: Legacy. Use this skill when maintaining existing code that uses the legacy Vocdoni SDK (`@vocdoni/sdk`), the TypeScript client of the Vochain `/v2` API, now served by vocdoni-sequencer. Triggers on imports from `@vocdoni/sdk`, VocdoniSDKClient, EnvOptions.DEV/STG/PROD, Vochain accounts and faucet packages, census classes (PlainCensus/WeightedCensus/CspCensus), election variants (approval / ranked / multichoice / budget / quadratic), CSP voting (cspStep, cspSign, CspVote, weighted CSP votes, weight certificates, V3 CSP census origins), vote memos, reading results, and upgrading to or past @vocdoni/sdk 0.10.0. Also use when old code calls something removed from the SDK (AnonymousVote, SIKs, VocdoniCensus3Client, TokenCensus, WalletAPI, the default faucet) or uses RemoteSigner against the SaaS, and needs a replacement. New integrations do not use this SDK: they build on the Vocdoni Integrator SDK (`@vocdoni/api-client`, `@vocdoni/api-voting`) against the SaaS API, covered by the vocdoni-integrator-sdk skill.
 ---
 
 # Vocdoni SDK
@@ -16,14 +16,21 @@ description: Legacy. Use this skill when maintaining existing code that uses the
 >   `/chain/transactions/page/` and similar, which now answer 410 (code 4067). 0.9.0 and newer use
 >   `?page=` queries: upgrade. The full list is in the [[vocdoni-sequencer]] skill's
 >   `references/removed-routes.md`.
-> - **Anonymous (ZK) voting** is rejected at election creation; the SIK and circuit routes return 410.
-> - **Census3** is shut down, so `VocdoniCensus3Client`, `TokenCensus` and `StrategyCensus` fail.
+> - **Anonymous (ZK) voting** is gone: the chain rejects it and the SIK and circuit routes return 410.
+>   After 0.10.0 the SDK has no anonymous or SIK API, and creating or voting on an anonymous election
+>   throws before anything is sent.
+> - **Census3** is shut down. `VocdoniCensus3Client`, `TokenCensus` and `StrategyCensus` fail on 0.10.0
+>   and older, and are not exported after 0.10.0.
 > - **RemoteSigner** against the SaaS can log in but cannot sign: its `/transactions` routes are gone.
-> - **CSP elections need the V2 salt.** 0.10.0 publishes them as `OFF_CHAIN_CA_V2`, so the CSP must be `vocdoni/blind-csp` v0.2.0 or later (see `references/removed-features.md`).
-> - **Test on `EnvOptions.DEV`.** Its faucet funds accounts automatically. If the STG faucet fails, see `references/removed-features.md`.
+> - **CSP elections need the V2 salt.** 0.10.0 and newer publish them as `OFF_CHAIN_CA_V2`, so the CSP must be `vocdoni/blind-csp` v0.2.0 or later (see `references/removed-features.md`).
+> - **There is no default faucet.** A new account needs a faucet package:
+>   `createAccount({ faucetPackage })`, or `faucet: { url }` on the client for a faucet you run
+>   (see `references/accounts.md`).
 >
 > What breaks and what to use instead: `references/removed-features.md`.
-> This skill tracks `@vocdoni/sdk` 0.10.0.
+> This skill tracks the `main` branch of [vocdoni/vocdoni-sdk](https://github.com/vocdoni/vocdoni-sdk).
+> The `[Unreleased]` section of its `CHANGELOG.md` is not on npm yet, so where releases differ the
+> references say "0.10.0 and older" or "after 0.10.0".
 
 The `@vocdoni/sdk` TypeScript/JavaScript library is the official client for the [Vocdoni voting protocol](https://vocdoni.io/developers). It lets an application:
 
@@ -38,7 +45,7 @@ This skill is the entry point. Read the section that matches the task; load the 
 
 1. **Identify which area of the SDK the task touches.** The "Common task → reference" table below maps user intents to files.
 2. **Read only the references you need.** Each reference is a self-contained map of one area's classes, types, and methods, with terse rationale and short examples. Most tasks need 1–3 references.
-3. **Start from a recipe when the task fits one.** The `recipes/` directory has complete, runnable TypeScript files for the canonical flows. Copy the relevant one, then adapt — don't reinvent the boilerplate.
+3. **Start from a recipe when the task fits one.** The `recipes/` directory has complete, runnable TypeScript files for the canonical flows. Copy the relevant one, then adapt — don't reinvent the boilerplate. The recipes read the creator's key and funding from the environment: `CREATOR_PRIVATE_KEY` (a random wallet when unset), `FAUCET_PACKAGE` (a faucet package issued for the creator's address) and `FAUCET_URL` (optional; a faucet you run).
 4. **Stay within the documented API.** The SDK has many subtle shape requirements (which census type goes with which election type, which fields are required for which variant, default values). The reference files spell these out. Guessing leads to runtime errors.
 
 ## Common task → reference
@@ -57,7 +64,9 @@ This skill is the entry point. Read the section that matches the task; load the 
 | Budget-based voting (allocate credits)                  | `references/election-types.md` + `references/voting.md`      | —                                 |
 | CSP-gated voting (blind-signature census)               | `references/csp.md` + `references/census.md`                 | `recipes/csp-vote.ts`             |
 | Weighted CSP vote / vote memo (SDK 0.10.0)              | `references/csp.md` + `references/voting.md`                 | `recipes/csp-vote.ts`             |
-| Code uses anonymous voting, SIKs, Census3 or RemoteSigner | `references/removed-features.md`                           | —                                 |
+| Vote on a V3 CSP election / weight certificates (after 0.10.0) | `references/csp.md`                                   | —                                 |
+| Code uses anonymous voting, SIKs, Census3, WalletAPI or RemoteSigner | `references/removed-features.md`                | —                                 |
+| Account creation fails with `A faucet package is required` | `references/accounts.md`                                  | —                                 |
 | Upgrade an old SDK                                      | `references/removed-features.md`                             | —                                 |
 | Read election results / status                          | `references/results.md`                                      | —                                 |
 | Pause / cancel / end / continue an election             | `references/elections.md`                                    | —                                 |
@@ -77,11 +86,13 @@ import {
 } from '@vocdoni/sdk';
 
 // 1. Client. EnvOptions.DEV is the testing environment; PROD is mainnet.
-const creator = Wallet.createRandom();
+// The creator's key is a fixed one, not a random wallet: a faucet package is issued for its address.
+const creator = new Wallet(process.env.CREATOR_PRIVATE_KEY);
 const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
 
-// 2. Bootstrap the creator's account on the Vocdoni chain (faucet runs automatically when no faucetPackage is passed).
-await client.createAccount({ sik: false });
+// 2. Bootstrap the creator's account on the Vocdoni chain. A new account needs a faucet package
+//    issued for the creator's address: there is no default faucet. An existing account needs none.
+await client.createAccount({ faucetPackage: process.env.FAUCET_PACKAGE });
 
 // 3. Build a census of eligible voters.
 const census = new PlainCensus();
@@ -117,7 +128,7 @@ This is the spine of every Vocdoni flow. Every variant (CSP, weighted, quadratic
 ## Mental model
 
 - **The Vochain is Vocdoni's own chain, now a single node (vocdoni-sequencer / voconed) behind the SaaS; `/v2` is its API.** Account creation, election creation, and votes are all signed transactions against it.
-- **Three environments:** `EnvOptions.DEV` (testing; the faucet works; it may be reset), STG (stable API, but its faucet can fail the TLS handshake, so use DEV for testing; see `references/removed-features.md`), `EnvOptions.PROD` (real elections; the faucet hands out only a small package, so real budgets come from a faucet package signed by a funded account). The same code works on all three; only the constant changes.
+- **Three environments:** `EnvOptions.DEV` (testing; it may be reset), `EnvOptions.STG` (stable API) and `EnvOptions.PROD` (real elections). The same code works on all three; only the constant changes. None has a default faucet: on every one a new account needs a faucet package, issued for its address by the Vocdoni SaaS backend or the sequencer (`references/accounts.md`).
 - **The signer matters who you're acting as.** Creating an election uses the creator's wallet; submitting a vote uses the voter's wallet. The client's `wallet` is mutable (`client.wallet = voter`) and a new client can be cheaply instantiated per actor.
 - **`client.setElectionId(id)` is sticky.** Many methods (`submitVote`, `isInCensus`, `hasAlreadyVoted`, `fetchElection`) default to this stored ID. Forgetting to set it is a frequent bug.
 - **Election creation is asynchronous on-chain.** After `createElection()` returns, wait until `client.fetchElection(id).then(e => e.status)` reaches `ElectionStatus.ONGOING` before voting. Block time is ~10–13s; recipes show the polling pattern.

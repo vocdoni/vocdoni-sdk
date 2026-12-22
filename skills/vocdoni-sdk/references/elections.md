@@ -49,8 +49,7 @@ type IElectionParameters = {
   electionType?: IElectionType;
   voteType?: IVoteType;
   questions?: IQuestion[];         // can also be added via .addQuestion()
-  maxCensusSize?: number;          // cap on eligible voters; must be > 0
-  temporarySecretIdentity?: boolean; // sets tempSIKs, which the chain ignores
+  maxCensusSize?: number;          // cap on eligible voters; must be > 0; required with a CspCensus
   addSDKVersion?: boolean;         // embed SDK version in meta; default true
 };
 ```
@@ -64,7 +63,7 @@ type IElectionType = {
   interruptible?: boolean;     // default true — election can be paused/ended manually
   dynamicCensus?: boolean;     // default false — true allows changeElectionCensus() after creation
   secretUntilTheEnd?: boolean; // default false — true encrypts individual votes until the end block; live results hidden
-  anonymous?: boolean;         // do not set: the chain rejects anonymous elections (removed-features.md)
+  anonymous?: boolean;         // do not set: createElection throws 'Anonymous elections are not supported' (removed-features.md)
   metadata?: {
     encrypted?: boolean;       // default false — encrypts questions/descriptions
     password?: string | null;  // required if encrypted = true
