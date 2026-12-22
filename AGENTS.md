@@ -40,7 +40,7 @@ docs/            TypeDoc build of the API reference
 ## Code rules
 
 - Formatting is Prettier with the settings in `package.json` (120 columns, semicolons, single quotes, `es5` trailing commas), enforced by `yarn lint`.
-- Hosted URLs live only in `src/util/constants.ts`. Never hard-code one anywhere else, and never add a default for a service the project does not run (the client has no default faucet).
+- In `src/`, hosted URLs live only in `src/util/constants.ts`. Never hard-code one in other code, and never add a default for a service the project does not run (the client has no default faucet).
 - A public API or behaviour change updates `skills/vocdoni-sdk/`, `README.md` and `CHANGELOG.md` in the same pull request (see Skills maintenance and Releases).
 - Commits are conventional with a lowercase summary: `feat(csp): …`, `fix(faucet): …`, `test: …`, `ci(release): …`.
 
@@ -48,7 +48,7 @@ docs/            TypeDoc build of the API reference
 
 `skills/vocdoni-sdk/` is both the usage guide and a Claude Code skill; `skills/vocdoni-ballot-protocol/` explains the ballot and results encoding. `.claude-plugin/plugin.json` makes this repo the plugin `vocdoni-sdk`, listed in the [vocdoni/skills](https://github.com/vocdoni/skills) marketplace: users install it with `claude plugin install vocdoni-sdk@vocdoni` or `npx @vocdoni/skills install --plugin vocdoni-sdk`, and they get what is on `main`.
 
-**Rule: a pull request that adds, changes or removes public API surface or runtime behaviour updates `skills/vocdoni-sdk/` in the same pull request.** That covers exports, options, return shapes, defaults, error messages and removed APIs. Update the `SKILL.md` task table and mental model, the matching `references/*.md` and the recipe that shows the flow. A change to how ballots are encoded or results are aggregated also updates `skills/vocdoni-ballot-protocol/SKILL.md`.
+**Rule: a pull request that adds, changes or removes public API surface or runtime behaviour updates `skills/vocdoni-sdk/` in the same pull request.** That covers exports, options, return shapes, defaults, error messages and removed APIs. Update the `SKILL.md` task table and mental model, the matching `references/*.md` and the recipe that shows the flow. A `**[BREAKING]**` change or a removal also updates `skills/vocdoni-sdk/references/removed-features.md`, the record of what changed since the last published version, whose upgrade list mirrors `## [Unreleased]` in `CHANGELOG.md`. A change to how ballots are encoded or results are aggregated also updates `skills/vocdoni-ballot-protocol/SKILL.md`.
 
 - `yarn skills:check` type-checks the recipes only. Code blocks in `SKILL.md` and `references/` are not compiled: check each one you touch against `src/` by hand.
 - The skill describes `main`, which can be ahead of npm. State version facts against the last published version ("0.10.0 and older", "after 0.10.0"), never as "the next release".
