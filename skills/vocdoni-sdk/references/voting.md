@@ -207,7 +207,7 @@ Each `submitVote` fetches its own proof and signs independently; no shared state
 | `Time out waiting for transaction: …`                    | TX wasn't confirmed within `tx_wait`. Bump `attempts` or retry.                    |
 | `Account is not in census`                               | The voter's address isn't registered in the published census.                       |
 | `Vote already submitted` (or similar)                    | `maxVoteOverwrites` exhausted; check `votesLeftCount` first.                       |
-| `Invalid vote`                                           | Vote shape doesn't satisfy `checkVote`; see `election-types.md` for the constraints. |
+| `Invalid number of choices`, `Invalid choice value`, `Choices are not unique`, `Too much budget spent`, `Not full budget used` | Thrown by `election.checkVote(vote)`, which you call yourself: `submitVote` sends the ballot unchecked. See `election-types.md`. |
 | `Anonymous voting is not supported`                      | The election is anonymous; the SDK cannot vote on it (after 0.10.0).               |
 | `The poll vote envelope could not be generated: <reason>` | The vote could not be built, e.g. a missing or misplaced CSP weight certificate; see `errors.md`. |
 

@@ -19,7 +19,7 @@ Returns a `PublishedElection`. Important read-only fields:
 | `status`          | `ElectionStatus`                 | `UPCOMING` / `ONGOING` / `ENDED` / `CANCELED` / `PAUSED` / `RESULTS`.    |
 | `voteCount`       | `number`                         | Total votes cast.                                                        |
 | `finalResults`    | `boolean`                        | `true` once the election ended and results are final.                    |
-| `results`         | `string[][]`                     | `results[questionIdx][choiceIdx]` = vote tally as a string.              |
+| `results`         | `string[][]`                     | Tallies as strings; the layout depends on the election type (see below). |
 | `manuallyEnded`   | `boolean`                        | `true` if `endElection` was called.                                      |
 | `chainId`         | `string`                         | Vochain ID.                                                              |
 | `creationTime`    | `Date`                           | When the election was created.                                           |
@@ -30,7 +30,7 @@ Returns a `PublishedElection`. Important read-only fields:
 
 ## Reading tallies
 
-`results[i][j]` is the vote count for choice `j` of question `i`, as a string (because counts are bigints):
+Tallies are strings (because counts are bigints), weighted by census weight. On a base `Election` (`single-choice-multiquestion`), `results[i][j]` is the tally for choice value `j` of question `i`:
 
 ```ts
 const e = await client.fetchElection(electionId);
@@ -43,6 +43,18 @@ e.questions.forEach((q, qi) => {
 ```
 
 Some published-election shapes also populate `q.choices[ci].results` directly with the count for that choice — the recipes lean on this when convenient.
+
+The variants have one question, and `results` has one row per ballot position instead: `results[i][v]` is the tally of ballots with value `v` at position `i`.
+
+| `resultsType.name`  | Row `i`          | How to read it                                                                              |
+| ------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| `approval`          | Option `i`       | `results[i][1]` = approvals, `results[i][0]` = non-approvals.                                |
+| `budget-based`      | Option `i`       | `results[i][0]` = total credits given to the option. Each row has that single column.        |
+| `quadratic`         | Option `i`       | `results[i][0]` = total credits given to the option. Each row has that single column.        |
+| `multiple-choice`   | Pick `i`         | `results[i][v]` = ballots whose `i`-th pick is value `v`; sum the column `v` over all rows for an option's total. |
+| Ranked (base `Election` with `uniqueChoices`) | Option `i` | `results[i][r]` = voters who gave option `i` the rank `r`.                        |
+
+Examples, 10 voters each: approval ballot `[0, 1, 0, 1]` gives `[['10','0'],['0','10'],['10','0'],['0','10']]`; quadratic ballot `[1, 0, 3, 2]` gives `[['10'],['0'],['30'],['20']]`.
 
 ## `ElectionResultsType`
 
@@ -57,7 +69,7 @@ type ElectionResultsType =
   | { name: 'quadratic';      properties: { useCensusWeightAsBudget: boolean; maxBudget: number | null; forceFullBudget: boolean; minStep: number; quadraticCost: number } };
 ```
 
-UIs typically branch on `resultsType.name`. For approval, the counts in `results[0]` per choice are total approvals. For quadratic/budget, the counts are total credits allocated, not raw vote count.
+UIs typically branch on `resultsType.name`. For approval, option `i` has `results[i][1]` approvals. For quadratic/budget, `results[i][0]` is the total credits allocated to option `i`, not a raw vote count.
 
 ## Encrypted-until-end elections
 
@@ -86,7 +98,7 @@ Anonymous (ZK) elections stay readable: `fetchElection` returns them with `elect
 
 ```ts
 const list = await client.fetchElections({
-  organizationId: '0xCreatorAddress', // optional; defaults to client.wallet's address
+  organizationId: '0xCreatorAddress', // optional, no default: without it, every organization's elections are listed
   page: 0,                              // 0-indexed
   // status, withResults, finalResults, manuallyEnded — see API docs for filters
 });

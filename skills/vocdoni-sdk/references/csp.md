@@ -165,7 +165,7 @@ const vote = client.cspVote(new Vote([0]), sig);                       // weight
 
 ### V3 CSP elections (after 0.10.0)
 
-The sequencer has two more CSP census origins, `OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND`, for CSPs that sign with a per-election key. saas-backend publishes its elections with them.
+The SDK knows two more CSP census origins, `OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND`, for CSPs that sign with a per-election key.
 
 - **The SDK reads them, it does not create them.** `fetchElection` returns a V3 election with a `CspCensus` (`CensusType.CSP`), like `OFF_CHAIN_CA` and `OFF_CHAIN_CA_V2` ones. `createElection` still publishes every `CspCensus` election as `OFF_CHAIN_CA_V2`. 0.10.0 and older throw `Census type not defined by the census origin` when they fetch a V3 election.
 - **`census.censusOrigin` tells them apart.** `fetchElection` sets it on the `CspCensus` to the origin name the API returns:
@@ -177,13 +177,13 @@ The sequencer has two more CSP census origins, `OFF_CHAIN_CA_V3_ECDSA` and `OFF_
   }
   ```
 
-- **On `OFF_CHAIN_CA_V3_BLIND`, pass the `cspSign` object to `cspVote`, never the bare `sig.signature` string.** The CSP answers the sign call with a weight certificate (`weightKey` and `weightCertificate` in its response), which `cspSign` returns as `sig.weightCertificate`, and it can dictate the proof type (`sig.proofType`). The chain needs the certificate to check that the election key attested the vote weight. A vote built from the string has no certificate, and `submitVote` throws `OFF_CHAIN_CA_V3_BLIND elections require the weight certificate returned by cspSign: pass the object returned by cspSign to cspVote instead of a plain signature string`.
+- **On `OFF_CHAIN_CA_V3_BLIND`, pass the `cspSign` object to `cspVote`, never the bare `sig.signature` string.** When the CSP's sign response has `weightKey` and `weightCertificate`, `cspSign` returns them as `sig.weightCertificate`; when it has `proofType`, as `sig.proofType`. `cspVote` copies both into the vote. A vote built from the string has no certificate, and `submitVote` throws `OFF_CHAIN_CA_V3_BLIND elections require the weight certificate returned by cspSign: pass the object returned by cspSign to cspVote instead of a plain signature string`.
 - **A weight certificate is valid only there.** On any other origin `submitVote` throws `A weight certificate is only valid on OFF_CHAIN_CA_V3_BLIND elections, not on <origin>`, and with a proof type other than `ECDSA_BLIND` it throws `A weight certificate is only valid on an ECDSA_BLIND proof`.
 - **On `OFF_CHAIN_CA_V3_ECDSA`** a vote without a proof type is sent as `ECDSA`.
 - **Keep every field when the signature crosses JSON.** Serialise `weight` with `toString()` and keep `weightCertificate` and `proofType` as they are; `cspVote` accepts the parsed object.
 - **The checks run before anything is sent.** `submitVote` reports them as `The poll vote envelope could not be generated: <reason>`, with the original error in `cause`.
 
-Whatever the origin, `cspStep` and `cspSign` call the blind-csp routes (`/auth/elections/...`) on the election's CSP URL.
+Whatever the origin, `cspStep` and `cspSign` call the blind-csp routes (`/auth/elections/...`) on the election's CSP URL, so a weight certificate can only come from a CSP that serves those routes and adds `weightKey` and `weightCertificate` to its sign response. `vocdoni/blind-csp` v0.2.0 returns neither, and saas-backend does not serve those routes (see "Weighted CSP votes").
 
 ### `cspUrl()` and `cspInfo()`
 

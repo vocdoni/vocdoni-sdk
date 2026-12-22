@@ -74,7 +74,8 @@ async function main() {
 
   const result = await client.fetchElection();
   console.log('Tallies:', result.results);
-  // All voters picked A and C; expect counts for those columns.
+  // One row per pick, one column per option value. All voters picked A then C:
+  // Expect: [['10', '0', '0', '0'], ['0', '0', '10', '0']]
 }
 
 main().then(

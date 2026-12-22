@@ -6,7 +6,7 @@
  *
  * In this example: 10 voters with 14 credits each, each allocates [1, 0, 3, 2].
  *   Cost per ballot: 1² + 0² + 3² + 2² = 14 (uses full budget).
- *   Expected per-option tally: [10, 0, 30, 20].
+ *   Expected per-option tally (results[i][0]): 10, 0, 30, 20.
  *
  * Note: WeightedCensus assigns the credit budget per voter when
  * useCensusWeightAsBudget = true.
@@ -80,7 +80,7 @@ async function main() {
 
   const result = await client.fetchElection();
   console.log('Tallies:', result.results);
-  // Expect: [['10', '0', '30', '20']]  (sum of allocated credits per option)
+  // Expect: [['10'], ['0'], ['30'], ['20']]  (one row per option: sum of allocated credits)
 }
 
 main().then(

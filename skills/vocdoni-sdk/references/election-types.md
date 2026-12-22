@@ -95,7 +95,7 @@ const election = BudgetElection.from({
   census,
   useCensusWeightAsBudget: false, // discriminator
   maxBudget: 100,                  // every voter has 100 credits
-  forceFullBudget: true,           // voter MUST spend all 100
+  forceFullBudget: true,           // election metadata; only checkVote requires spending all 100
   minStep: 1,                      // smallest increment per option
 });
 
@@ -213,18 +213,28 @@ Each variant sets `resultsType.name` in the published election metadata, so down
 
 Voters/UIs read this from `publishedElection.resultsType` after fetching.
 
-## Validation that runs at vote time
+## Validating a vote before sending it
 
-`PublishedElection.checkVote(vote)` (called inside `submitVote`) throws if:
+`submitVote` does not check the ballot: it sends it as it is, and the chain enforces the rules. To check a ballot locally, call `checkVote` on the fetched election before `submitVote`:
 
-- Vote length doesn't match the election's `maxCount`.
-- A value exceeds `maxValue`.
-- Approval: any value is neither 0 nor 1.
-- MultiChoice: count is outside `[min, max]` or duplicates exist when `uniqueChoices` enforced.
-- Budget / Quadratic: total cost exceeds `maxTotalCost` (or doesn't equal it when `forceFullBudget`).
-- Ranked: duplicates when `uniqueChoices = true`.
+```ts
+const election = await client.fetchElection(electionId);
+election.checkVote(vote); // throws an Error if the ballot breaks a rule
+await client.submitVote(vote);
+```
 
-Trigger validation locally before submission with `publishedElection.checkVote(vote)` — see `voting.md`.
+`checkVote` throws:
+
+| Message                                           | When                                                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Invalid number of choices`                       | Approval, Budget, Quadratic: the length is not `maxCount`. Base `Election` (ranked included): it is longer. |
+| `Invalid number of choices, maximum is <n>` / `…, minimum is <n>` | MultiChoice: the count is outside `[min, max]`.                                             |
+| `Invalid choice value`                            | A value exceeds `maxValue` (base `Election`, Approval, MultiChoice).                                        |
+| `Choices are not unique`                          | Duplicates when `uniqueChoices = true` (base `Election`, ranked, MultiChoice).                              |
+| `Too much budget spent`                           | Budget / Quadratic: the total cost exceeds `maxTotalCost`.                                                  |
+| `Not full budget used`                            | Budget / Quadratic with `forceFullBudget`: the total cost is not `maxTotalCost`.                            |
+
+The two budget checks are skipped when `useCensusWeightAsBudget` is `true`. `forceFullBudget` is checked only here: it is election metadata, and the chain does not receive it.
 
 ## Cross-references
 

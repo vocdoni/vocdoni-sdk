@@ -592,12 +592,12 @@ chain rejects the vote, so the weight must be the one the CSP authorized. This m
 `OFF_CHAIN_CA_V2` salt derivation *including* the weight — the reference [blind-csp](https://github.com/vocdoni/blind-csp)
 service does not yet carry a per-voter weight, so weighted blind votes only work against a CSP that does.
 
-The SDK also votes on the V3 CSP elections (`OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND` census origins) that
-the Vocdoni SaaS backend publishes. `fetchElection` returns them with a `CspCensus` whose `censusOrigin` is set, and
-`createElection` keeps creating `OFF_CHAIN_CA_V2` elections. On these elections the CSP dictates the proof type and,
-for `OFF_CHAIN_CA_V3_BLIND`, returns a weight certificate; `cspSign` carries both in its result (`proofType`,
-`weightCertificate`) and `cspVote` uses them. Pass the object returned by `cspSign` to `cspVote` as it is: a vote
-built from the bare signature string on an `OFF_CHAIN_CA_V3_BLIND` election throws when it is submitted.
+The SDK also reads elections with the `OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND` census origins as CSP
+elections: `fetchElection` returns them with a `CspCensus` whose `censusOrigin` is set. `createElection` keeps
+creating `OFF_CHAIN_CA_V2` elections. When the CSP's sign response has a `proofType`, or a `weightKey` with a
+`weightCertificate`, `cspSign` carries them in its result (`proofType`, `weightCertificate`) and `cspVote` uses them.
+Pass the object returned by `cspSign` to `cspVote` as it is: a vote built from the bare signature string on an
+`OFF_CHAIN_CA_V3_BLIND` election throws when it is submitted.
 
 ## Examples
 

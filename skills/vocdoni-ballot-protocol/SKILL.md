@@ -31,6 +31,8 @@ A **ballot** is an array of natural numbers, one entry per field. Each entry is 
 
 So results are *not* a per-option vote count — they're a histogram over (field, value) pairs. To get a per-option tally, the client applies an interpretation (index-weighted or discrete-counting; see below).
 
+The exception is `maxValue = 0` (budget, quadratic): each row has a single column, and `results[i][0]` is the sum of the amounts voters gave to field `i`. That is already the per-option total.
+
 ## Protocol parameters
 
 These are stored on-chain per election and constrain what ballots are valid. The numeric ones live in the process `voteOptions` (proto `ProcessVoteOptions`, all `uint32`, shown as `tallyMode` by `GET /elections/{id}`); `uniqueValues` and `costFromWeight` live in the `envelopeType`.
@@ -109,7 +111,7 @@ The Go `apiclient` in vocdoni-sequencer can already set `minValue` and `minTotal
 
 ## Results matrix — how to read it
 
-`results[fieldIndex][value]` = number of voters who chose `value` for that field (each counted with its census weight in a weighted census).
+`results[fieldIndex][value]` = number of voters who chose `value` for that field (each counted with its census weight in a weighted census). With `maxValue = 0` there is no histogram: see "Amounts" below.
 
 ### Worked example: rate 3 candidates 0..2
 
@@ -144,7 +146,7 @@ That's the score per candidate. The on-chain matrix is the raw histogram; the sc
 
 ## Result interpretation modes
 
-The scrutinizer returns the raw histogram; clients pick one of two aggregations driven by election metadata:
+For `maxValue > 0` the scrutinizer returns the raw histogram; clients pick one of two aggregations driven by election metadata:
 
 ```json
 "results": {
@@ -155,7 +157,7 @@ The scrutinizer returns the raw histogram; clients pick one of two aggregations 
 
 ### `index-weighted` — single-question-style
 
-For each field, multiply counts by column index, sum. Works for: rating, single choice, multiple choice, quadratic, linear-weighted ranked.
+For each field, multiply counts by column index, sum. Works for: rating, single choice, multiple choice, linear-weighted ranked. It does not work for budget or quadratic (`maxValue = 0`): their only column has index 0, so every score would be 0. Read them as amounts (below).
 
 ```
 [[1,0,1], [2,0,0], [0,1,1]]
@@ -177,6 +179,16 @@ Field values are just counted (each cell stands on its own; no positional weight
 ```
 
 Use only with the basic multi-question / single-choice configuration. Quadratic / budget / approval cannot use this mode.
+
+### Amounts — `maxValue = 0` (budget, quadratic)
+
+The chain does not build a histogram: it adds each ballot's value for field `i` into `results[i][0]`, the only column of the row. No aggregation is needed: `results[i][0]` is the total amount given to option `i`.
+
+```
+ballots [1,0,3,2] × 10
+  → [[10], [0], [30], [20]]
+  → option totals 10, 0, 30, 20
+```
 
 ## Common parameter recipes (with the protocol values)
 
@@ -257,6 +269,8 @@ Example ballots and their costs:
 [3,3,0,0]   cost = 9 + 9 + 0 + 0 = 18 ✗ (over 12)
 ```
 
+The three valid ballots → results: `[ [3], [6], [5], [3] ]`. Each row has one column, the sum of the values given to that option (see "Amounts"); the total per option is `results[i][0]`.
+
 ### Multi-question, single choice per question
 
 3 positions (CEO, COO, CFO), 5 candidates per position.
@@ -272,7 +286,7 @@ This is the case to use `discrete-counting`: read each field as "votes per candi
 ## Why this matters for the client developer
 
 1. **Vote-shape errors stop being mysterious.** `Vote([…])` is exactly the on-chain ballot. When a plaintext vote is rejected with `invalid vote: ...` (for example `max value overflow 3`, `min total cost underflow: 1`, `values are not unique`), the suffix names the broken rule. Look at the protocol params; client-side checks in the SDKs are only partial copies of `CheckVote`.
-2. **Results are a histogram, not a tally.** If you `console.log(election.results)` and see a matrix instead of a per-option count, it's not a bug. Pick the right interpretation (`index-weighted` or `discrete-counting`) for the election type — see "Result interpretation modes".
+2. **Results are a histogram, not a tally.** If you `console.log(election.results)` and see a matrix instead of a per-option count, it's not a bug. Pick the right interpretation (`index-weighted`, `discrete-counting`, or plain amounts when `maxValue = 0`) for the election type — see "Result interpretation modes".
 3. **Variants are presets, not new primitives.** In the legacy SDK, `ApprovalElection`, `MultiChoiceElection`, `BudgetElection`, `QuadraticElection` set protocol parameters for you. Knowing the underlying parameters helps you (a) understand why the variant is constrained the way it is, and (b) build a custom shape via the base `Election.from(...)` when no variant fits.
 4. **`maxValue = 0` is a flag, not zero.** It means "field values are aggregable amounts whose cap comes from `maxTotalCost` and `costExponent`" — used by budget and quadratic. Don't read it as "each value can be at most 0".
 

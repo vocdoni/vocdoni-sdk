@@ -5,7 +5,8 @@
  * Each approved option gets +1; unapproved gets 0.
  *
  * In this example: 10 voters all approve options 1 and 3 of [Green, Blue, Pink, Orange].
- * Expected tallies: [0, 10, 0, 10] for [Green, Blue, Pink, Orange].
+ * Results have one row per option: [not approved, approved].
+ * Expected approvals (results[i][1]): 0, 10, 0, 10 for [Green, Blue, Pink, Orange].
  */
 
 import { Wallet } from '@ethersproject/wallet';
@@ -73,7 +74,7 @@ async function main() {
 
   const result = await client.fetchElection();
   console.log('Tallies:', result.results);
-  // Expect: [['0', '10', '0', '10']]
+  // Expect: [['10', '0'], ['0', '10'], ['10', '0'], ['0', '10']]
 }
 
 main().then(

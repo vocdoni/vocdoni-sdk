@@ -75,7 +75,7 @@ async function main() {
 
   const result = await client.fetchElection();
   console.log('Tallies (weighted):', result.results);
-  // Expect: yes = 1 + 4 + 16 = 21; no = 2 + 8 = 10
+  // Expect: [['21', '10']]  (yes = 1 + 4 + 16 = 21; no = 2 + 8 = 10)
 }
 
 main().then(

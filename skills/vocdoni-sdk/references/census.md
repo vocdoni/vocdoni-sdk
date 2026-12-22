@@ -46,7 +46,7 @@ census.remove('0x1234…');
 
 - Every voter has weight `1`.
 - Addresses must be valid Ethereum addresses (ethers `isAddress`).
-- Duplicates are deduplicated automatically (last add wins).
+- A repeated address is dropped: the first entry stays. Addresses are compared as exact strings, so the same address in another letter case counts as a different entry, and `remove()` needs the exact string that was added.
 
 Use this for: vanilla yes/no polls, multi-question surveys, approval voting where weights don't matter.
 
@@ -156,7 +156,7 @@ const proof = await client.censusService.fetchProof(censusId, voterAddress);
 
 ## Gotchas
 
-- **Addresses must be valid Ethereum addresses.** The SDK calls `isAddress()`. Comparison is case-insensitive internally; both `0xAbCd…` and `0xabcd…` work.
+- **Addresses must be valid Ethereum addresses.** The SDK calls `isAddress()`, which accepts both `0xAbCd…` and `0xabcd…`. Duplicate detection and `remove()` compare the strings exactly (case-sensitive), so add every address in one form, e.g. `getAddress(...)` from ethers.
 - **Weights are `bigint`.** Don't pass `Number`. Use `BigInt(123)` or `123n`.
 - **Census must be published before the election is created.** `client.createElection()` handles this automatically for local `PlainCensus` / `WeightedCensus`. If you instantiate a `PublishedCensus` with a wrong root/URI, election creation will succeed but voting will fail (no proof generatable).
 - **Census class ↔ election type pairing.** CSP elections need `CspCensus`. Mixing census and election types produces opaque errors at vote time.

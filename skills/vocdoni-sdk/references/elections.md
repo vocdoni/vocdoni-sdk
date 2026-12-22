@@ -106,7 +106,7 @@ election.addQuestion(
 
 Multi-question elections: each ballot is `Vote([choice_for_q1, choice_for_q2, …])`.
 
-`election.removeQuestion(index)` drops a question.
+`election.removeQuestion(questionNumber)` drops a question. `questionNumber` is 1-based: `removeQuestion(1)` drops the first one.
 
 ## Estimate or compute the price
 
