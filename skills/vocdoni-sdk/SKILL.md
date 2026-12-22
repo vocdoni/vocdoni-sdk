@@ -1,6 +1,6 @@
 ---
 name: vocdoni-sdk
-description: Legacy. Use this skill when maintaining existing code that uses the legacy Vocdoni SDK (`@vocdoni/sdk`), the TypeScript client of the Vochain `/v2` API, now served by vocdoni-sequencer. Triggers on imports from `@vocdoni/sdk`, VocdoniSDKClient, EnvOptions.DEV/STG/PROD, Vochain accounts and faucet packages, census classes (PlainCensus/WeightedCensus/CspCensus), election variants (approval / ranked / multichoice / budget / quadratic), CSP voting (cspStep, cspSign, CspVote, weighted CSP votes, weight certificates, V3 CSP census origins), vote memos, reading results, and upgrading to or past @vocdoni/sdk 0.10.0. Also use when old code calls something removed from the SDK (AnonymousVote, SIKs, VocdoniCensus3Client, TokenCensus, WalletAPI, the default faucet) or uses RemoteSigner against the SaaS, and needs a replacement. New integrations do not use this SDK: they build on the Vocdoni Integrator SDK (`@vocdoni/api-client`, `@vocdoni/api-voting`) against the SaaS API, covered by the vocdoni-integrator-sdk skill.
+description: 'Legacy. Use this skill when maintaining existing code that uses the legacy Vocdoni SDK (`@vocdoni/sdk`), the TypeScript client of the Vochain `/v2` API, now served by vocdoni-sequencer. Triggers on imports from `@vocdoni/sdk`, VocdoniSDKClient, EnvOptions.DEV/STG/PROD, Vochain accounts and faucet packages, census classes (PlainCensus/WeightedCensus/CspCensus), election variants (approval / ranked / multichoice / budget / quadratic), CSP voting (cspStep, cspSign, CspVote, weighted CSP votes, weight certificates, V3 CSP census origins), vote memos, reading results, and upgrading to or past @vocdoni/sdk 0.10.0. Also use when old code calls something removed from the SDK (AnonymousVote, SIKs, VocdoniCensus3Client, TokenCensus, WalletAPI, the default faucet) or uses RemoteSigner against the SaaS, and needs a replacement. New integrations do not use this SDK: they build on the Vocdoni Integrator SDK (`@vocdoni/api-client`, `@vocdoni/api-voting`) against the SaaS API, covered by the vocdoni-integrator-sdk skill.'
 ---
 
 # Vocdoni SDK
@@ -14,7 +14,7 @@ description: Legacy. Use this skill when maintaining existing code that uses the
 > - **`@vocdoni/sdk` 0.8.3 and older break on paginated and count calls.** They call
 >   `/accounts/page/`, `/accounts/count`, `/elections/page/{page}`, `/elections/{id}/votes/count`,
 >   `/chain/transactions/page/` and similar, which now answer 410 (code 4067). 0.9.0 and newer use
->   `?page=` queries: upgrade. The full list is in the [[vocdoni-sequencer]] skill's
+>   `?page=` queries: upgrade. The full list is in
 >   `references/removed-routes.md`.
 > - **Anonymous (ZK) voting** is gone: the chain rejects it and the SIK and circuit routes return 410.
 >   After 0.10.0 the SDK has no anonymous or SIK API, and creating or voting on an anonymous election
@@ -71,7 +71,7 @@ This skill is the entry point. Read the section that matches the task; load the 
 | Read election results / status                          | `references/results.md`                                      | —                                 |
 | Pause / cancel / end / continue an election             | `references/elections.md`                                    | —                                 |
 | Debug a runtime error                                   | `references/errors.md`                                       | —                                 |
-| Understand the on-chain ballot/results encoding         | sibling skill [[vocdoni-ballot-protocol]]                    | —                                 |
+| Understand the on-chain ballot/results encoding         | [[vocdoni-ballot-protocol]] skill (its own plugin)           | —                                 |
 
 ## The SDK in one minute
 
@@ -146,6 +146,6 @@ If the user hasn't pinned the shape of the task, this is the safest order to loa
 
 CSP and election-type variants are specializations of this baseline — go to their reference when you know that's the shape.
 
-## Sibling skill: the ballot protocol
+## The ballot protocol skill
 
-For protocol-level questions ("what shape is the vote array", "what does my result matrix mean", "what is `costExponent` *really*", "discrete vs index-weighted aggregation"), load the [[vocdoni-ballot-protocol]] skill in the same plugin. It encodes the on-chain data model the SDK serialises into — useful for debugging vote-shape errors and understanding why a given election variant constrains things the way it does.
+For protocol-level questions ("what shape is the vote array", "what does my result matrix mean", "what is `costExponent` *really*", "discrete vs index-weighted aggregation"), load the [[vocdoni-ballot-protocol]] skill, from the `vocdoni-ballot-protocol` plugin of the [vocdoni/skills](https://github.com/vocdoni/skills) marketplace. It encodes the on-chain data model the SDK serialises into — useful for debugging vote-shape errors and understanding why a given election variant constrains things the way it does.

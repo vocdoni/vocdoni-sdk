@@ -31,7 +31,7 @@ src/util/        constants (the hosted URLs), helpers
 test/unit/       offline tests
 test/api/, test/services/, test/integration/   need the Docker stack
 test/bundle/     cjs, esm and umd import checks
-skills/          vocdoni-sdk/ (usage guide and Claude Code skill), vocdoni-ballot-protocol/
+skills/          vocdoni-sdk/ (usage guide and Claude Code skill)
 .claude-plugin/  the vocdoni-sdk plugin manifest
 examples/        pinned to old releases (0.7.x); they do not follow main
 docs/            TypeDoc build of the API reference
@@ -46,14 +46,14 @@ docs/            TypeDoc build of the API reference
 
 ## Skills maintenance
 
-`skills/vocdoni-sdk/` is both the usage guide and a Claude Code skill; `skills/vocdoni-ballot-protocol/` explains the ballot and results encoding. `.claude-plugin/plugin.json` makes this repo the plugin `vocdoni-sdk`, listed in the [vocdoni/skills](https://github.com/vocdoni/skills) marketplace: users install it with `claude plugin install vocdoni-sdk@vocdoni` or `npx @vocdoni/skills install --plugin vocdoni-sdk`, and they get what is on `main`.
+`skills/vocdoni-sdk/` is both the usage guide and a Claude Code skill. `.claude-plugin/plugin.json` makes this repo the plugin `vocdoni-sdk`, listed in the [vocdoni/skills](https://github.com/vocdoni/skills) marketplace: users install it with `claude plugin install vocdoni-sdk@vocdoni` or `npx @vocdoni/skills install --plugin vocdoni-sdk`, and they get what is on `main`. The ballot and results encoding is explained by the `vocdoni-ballot-protocol` plugin, which lives in vocdoni/skills; `plugin.json` lists it in `dependencies`, so Claude Code installs it too.
 
-**Rule: a pull request that adds, changes or removes public API surface or runtime behaviour updates `skills/vocdoni-sdk/` in the same pull request.** That covers exports, options, return shapes, defaults, error messages and removed APIs. Update the `SKILL.md` task table and mental model, the matching `references/*.md` and the recipe that shows the flow. A `**[BREAKING]**` change or a removal also updates `skills/vocdoni-sdk/references/removed-features.md`, the record of what changed since the last published version, whose upgrade list mirrors `## [Unreleased]` in `CHANGELOG.md`. A change to how ballots are encoded or results are aggregated also updates `skills/vocdoni-ballot-protocol/SKILL.md`.
+**Rule: a pull request that adds, changes or removes public API surface or runtime behaviour updates `skills/vocdoni-sdk/` in the same pull request.** That covers exports, options, return shapes, defaults, error messages and removed APIs. Update the `SKILL.md` task table and mental model, the matching `references/*.md` and the recipe that shows the flow. A `**[BREAKING]**` change or a removal also updates `skills/vocdoni-sdk/references/removed-features.md`, the record of what changed since the last published version, whose upgrade list mirrors `## [Unreleased]` in `CHANGELOG.md`. A change to how ballots are encoded or results are aggregated also needs a pull request to the `vocdoni-ballot-protocol` plugin in vocdoni/skills.
 
 - `yarn skills:check` type-checks the recipes only. Code blocks in `SKILL.md` and `references/` are not compiled: check each one you touch against `src/` by hand.
 - The skill describes `main`, which can be ahead of npm. State version facts against the last published version ("0.10.0 and older", "after 0.10.0"), never as "the next release".
 - `plugin.json` has no `version`, on purpose, so Claude Code tracks this repo's commits and each merge to `main` reaches users. Do not add one: installs would then update only when someone bumps it.
-- Keep the plugin `name` as `vocdoni-sdk`, and the skill directories and frontmatter `name`s as `vocdoni-sdk` and `vocdoni-ballot-protocol`. The marketplace entry and existing `vocdoni-sdk@vocdoni` installs depend on them; renaming needs a matching change in vocdoni/skills.
+- Keep the plugin `name` as `vocdoni-sdk`, and the skill directory and frontmatter `name` as `vocdoni-sdk`. The marketplace entry and existing `vocdoni-sdk@vocdoni` installs depend on them; renaming needs a matching change in vocdoni/skills.
 - The frontmatter `description` (third person, at most 1024 characters) is all the model sees when deciding to load the skill. Update the API names it lists when they change.
 - Keep the "Legacy" note in `skills/vocdoni-sdk/SKILL.md`: new integrations use the Integrator SDK, not this one.
 - Do not add `commands/`, `agents/`, `hooks/`, `bin/`, `output-styles/`, `workflows/`, `themes/`, `monitors/`, `.mcp.json` or `.lsp.json` at the repo root; Claude Code would load them as part of the plugin (files in `bin/` even land on the Bash PATH).
