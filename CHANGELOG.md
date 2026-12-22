@@ -26,10 +26,9 @@ are unchanged.
   Creating an anonymous election or voting on one throws before anything is sent.
 - **[BREAKING]** `createAccount` takes only `account` and `faucetPackage` (and `createAccountInfo` drops
   `signedSikPayload` and `password`): account creation asks the signer for the transaction signature only.
-- **[BREAKING]** `WalletAPI`. vochain-sequencer deprecated `POST /wallet/add`, the only route it called, and answers
-  `410` on the other `/wallet` routes. `CensusService` generates
-  its bearer token for the `/censuses` routes as a random UUID v4 instead of calling `POST /wallet/add`, and its
-  `auth` has no `wallet` field.
+- **[BREAKING]** `WalletAPI`. vochain-sequencer deprecated `POST /wallet/add`, the only route `WalletAPI` called,
+  and answers `410` on the other `/wallet` routes. `CensusService` generates its bearer token for the `/censuses`
+  routes as a random UUID v4 instead of calling `POST /wallet/add`, and its `auth` has no `wallet` field.
 - **[BREAKING]** The Census3 client (`VocdoniCensus3Client`, `TokenCensus`, `StrategyCensus`, the census3 API
   modules, `CENSUS3_URL`, `QUEUE_WAIT_OPTIONS`). The Census3 service is shut down; it is a separate service from
   the Vochain node.
