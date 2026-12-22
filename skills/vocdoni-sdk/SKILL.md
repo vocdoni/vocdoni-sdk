@@ -86,6 +86,7 @@ import {
 } from '@vocdoni/sdk';
 
 // 1. Client. EnvOptions.DEV is the testing environment; PROD is mainnet.
+// The creator's key is a fixed one, not a random wallet: a faucet package is issued for its address.
 const creator = new Wallet(process.env.CREATOR_PRIVATE_KEY);
 const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
 

@@ -12,7 +12,7 @@ The chain is now [[vocdoni-sequencer]]. A removed route answers HTTP 410 with AP
 | `AnonymousVote`, circuits, SIK and ZK services | `/siks/*` or `/chain/info/circuit` return 410 | not exported; voting on an anonymous election throws | [Anonymous voting classes](#anonymous-voting-classes) |
 | `sik`, `password`, `temporarySecretIdentity` | silently ignored | not accepted | [SIK options](#sik-options) |
 | `VocdoniCensus3Client`, `TokenCensus`, `StrategyCensus` | every Census3 call fails (HTTP 404 on PROD, DNS error on DEV/STG) | not exported | [Census3](#census3) |
-| `WalletAPI` | the `/wallet` routes return 410 | not exported | [WalletAPI](#walletapi) |
+| `WalletAPI` | works; `POST /wallet/add` is deprecated on the sequencer | not exported | [WalletAPI](#walletapi) |
 | Default faucet (`createAccount()` with no `faucetPackage`) | the faucet hosts do not resolve | rejects with `A faucet package is required` | [No default faucet](#no-default-faucet) |
 | `RemoteSigner` against the SaaS | signing fails | signing fails | [RemoteSigner](#remotesigner) |
 | `@vocdoni/sdk` 0.8.3 and older | paginated or count calls return 410 | — | [Old SDK and upgrading to 0.10.0](#old-sdk-and-upgrading-to-0100) |
@@ -74,7 +74,7 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 **`WalletAPI`, `CensusService.auth.wallet`**
 
-**0.10.0 and older:** `CensusService` calls `POST /wallet/add` to get the bearer token for the `/censuses` routes before it creates a census. vocdoni-sequencer answers 410 on the `/wallet` routes.
+**0.10.0 and older:** `CensusService` calls `POST /wallet/add` to get the bearer token for the `/censuses` routes before it creates a census. vocdoni-sequencer still answers that route, so census creation works, but marks it deprecated (`Deprecation` and `Warning` headers). The other `/wallet` routes (`GET /wallet/bootstrap`, `POST /wallet/election`, `GET /wallet/transfer/...`) return 410; `WalletAPI` never called them.
 
 **After 0.10.0:** `WalletAPI` is not exported. `CensusService` uses a random UUID as the bearer token, and its `auth` holds only `identifier`.
 
