@@ -21,14 +21,17 @@ Internally the SDK distinguishes by `CensusType`:
 
 ```ts
 enum CensusType {
-  WEIGHTED  = 'weighted',    // PlainCensus, WeightedCensus
-  ANONYMOUS = 'zkweighted',  // rejected: POST /censuses/zkweighted answers 410
-  CSP       = 'csp',         // CspCensus; published as census origin OFF_CHAIN_CA_V2 since SDK 0.10.0
-  UNKNOWN   = 'unknown',
+  WEIGHTED = 'weighted',  // PlainCensus, WeightedCensus
+  CSP      = 'csp',       // CspCensus; published as census origin OFF_CHAIN_CA_V2 since SDK 0.10.0
+  UNKNOWN  = 'unknown',   // fetched elections the SDK can read but not vote on, such as anonymous ones
 }
 ```
 
 You set this implicitly by picking a census class — you don't usually pass it yourself.
+
+When the SDK fetches an election it reads four census origins as `CensusType.CSP`: `OFF_CHAIN_CA`, `OFF_CHAIN_CA_V2`, `OFF_CHAIN_CA_V3_ECDSA` and `OFF_CHAIN_CA_V3_BLIND` (the two V3 ones after 0.10.0). `OFF_CHAIN_TREE_WEIGHTED` is `CensusType.WEIGHTED`.
+
+0.10.0 and older also have `CensusType.ANONYMOUS`, whose census route answers 410; releases after 0.10.0 do not (`removed-features.md`).
 
 ## `PlainCensus` — simple list
 
@@ -84,7 +87,19 @@ const census = new CspCensus(
 
 There's no `.add()` — there's no participant list locally. The CSP authority decides who can vote at vote time. See `csp.md` for the full voting flow (it has multi-step auth with the CSP server).
 
+An election with a `CspCensus` must set `maxCensusSize`; without it `createElection` throws `CSP Census needs a max census size set in the election`.
+
 Since SDK 0.10.0 this election is published as census origin `OFF_CHAIN_CA_V2`, so the CSP must sign with the V2 salt (see `csp.md`).
+
+After 0.10.0 the constructor has an optional third argument, and a getter for it:
+
+```ts
+new CspCensus(publicKey: string, cspURI: string, censusOrigin?: CensusTypeEnum | string)
+
+census.censusOrigin // 'OFF_CHAIN_CA_V2', 'OFF_CHAIN_CA_V3_BLIND', …; undefined on a census you built
+```
+
+`fetchElection` fills it in with the election's on-chain census origin, and `submitVote` uses it to check V3 votes (see "V3 CSP elections" in `csp.md`). Don't pass it when you create an election: `createElection` ignores it and publishes `OFF_CHAIN_CA_V2`.
 
 ## `PublishedCensus` — reference an existing census
 
@@ -146,7 +161,7 @@ const proof = await client.censusService.fetchProof(censusId, voterAddress);
 - **Census must be published before the election is created.** `client.createElection()` handles this automatically for local `PlainCensus` / `WeightedCensus`. If you instantiate a `PublishedCensus` with a wrong root/URI, election creation will succeed but voting will fail (no proof generatable).
 - **Census class ↔ election type pairing.** CSP elections need `CspCensus`. Mixing census and election types produces opaque errors at vote time.
 - **Dynamic census.** If you set `electionType.dynamicCensus = true` you can add voters after election creation via `client.changeElectionCensus(electionId, censusId, censusURI, maxCensusSize?)`. Otherwise the census is locked at creation.
-- **`maxCensusSize`.** On the election you may set `maxCensusSize` to cap eligible voters; it must be ≥ actual census size at creation. Setting it lets you later add voters up to that cap with `client.changeElectionMaxCensusSize(...)`.
+- **`maxCensusSize`.** On the election you may set `maxCensusSize` to cap eligible voters; it must be ≥ actual census size at creation. It is required with a `CspCensus`. Setting it lets you later add voters up to that cap with `client.changeElectionMaxCensusSize(...)`.
 
 ## Cross-references
 

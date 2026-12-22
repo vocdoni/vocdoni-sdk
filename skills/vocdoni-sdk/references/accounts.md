@@ -1,31 +1,29 @@
 # `references/accounts.md` — Accounts, faucet, balance
 
-Companion to the [[vocdoni-sdk]] skill. Use this when registering an account on the vochain, fetching account info, funding via the faucet, transferring tokens, or generating deterministic wallets for users that don't own one.
+Companion to the [[vocdoni-sdk]] skill. Use this when registering an account on the vochain, fetching account info, funding it with a faucet package, transferring tokens, or generating deterministic wallets for users that don't own one.
 
 ## The mental model
 
-Every signer that wants to **create elections** must first register an account on the vochain. Voters don't need an account — they just need to be in the census. The fee for registration and for creating elections is paid in Vocdoni tokens. The env's faucet funds the account automatically (test on DEV; if the STG faucet fails, see `removed-features.md`), but on PROD it hands out only a small package, so real budgets come out-of-band.
+Every signer that wants to **create elections** must first register an account on the vochain. Voters don't need an account — they just need to be in the census. The fee for registration and for creating elections is paid in Vocdoni tokens. There is no default faucet: a new account gets its first tokens from a faucet package, which the Vocdoni SaaS backend or the sequencer issues for one address.
 
 ## Bootstrap a new account
 
 ```ts
-await client.createAccount({ sik: false });
+await client.createAccount({ faucetPackage: FAUCET_PACKAGE }); // issued for client.wallet's address
 ```
 
-`createAccount` is idempotent: it fetches the account if it already exists, otherwise it registers it. It calls the faucet automatically whenever no `faucetPackage` is passed. Safe to call on every app start.
+`createAccount` is idempotent: it fetches the account if it already exists, otherwise it registers it. Registering needs a faucet package: pass `faucetPackage`, or set `faucet: { url }` on the client so it fetches one from a faucet you run (see "Faucet"). With neither, a new account rejects with `A faucet package is required`. An existing account needs no package, so the call is safe on every app start.
 
 Full signature and options:
 
 ```ts
 client.createAccount(options?: {
   account?: Account;       // metadata; see below
-  faucetPackage?: string;  // base64 string; skips the automatic faucet call. Use it for real budgets on PROD
-  sik?: boolean;           // ignored by the chain (no anonymous voting); default true costs one extra wallet signature, pass false
-  password?: string;       // only fed the SIK derivation; ignored
+  faucetPackage?: string;  // base64 string; a new account needs it unless the client has faucet.url
 }): Promise<AccountData>
 ```
 
-The next `@vocdoni/sdk` release drops the `sik` option; remove the argument when you upgrade past 0.10.0.
+`@vocdoni/sdk` 0.10.0 and older also take `sik` and `password`. Releases after 0.10.0 do not: remove both when you upgrade (see `removed-features.md`).
 
 Return value:
 
@@ -37,7 +35,6 @@ type AccountData = {
   nonce: number;             // next-tx nonce
   electionIndex: number;     // how many elections this account has created
   infoURL: string | null;    // IPFS URI of the metadata blob
-  sik?: string;              // undefined: the chain no longer returns it
   transfersCount: number;
   feesCount: number;
 };
@@ -63,7 +60,7 @@ await client.createAccount({
       // value can be any JSON: string, number, array, object
     ],
   }),
-  sik: false,
+  faucetPackage: FAUCET_PACKAGE, // only used when the account does not exist yet
 });
 ```
 
@@ -105,27 +102,34 @@ Use `fetchAccount(address?)` when you want to **assert** the account exists and 
 
 ## Faucet
 
-`createAccount()` auto-collects tokens from the env faucet whenever no `faucetPackage` is passed. Use DEV for testing. If the STG faucet fails its TLS handshake, see `removed-features.md`; passing a `faucetPackage` skips the faucet call on any env. PROD's faucet (`https://api-faucet.vocdoni.io/v2`) answers with a small package. After creation you can also top up:
+The client has no default faucet on any env. A faucet package is a signed grant of tokens; the Vocdoni SaaS backend or the sequencer hands one out for one address. Give it to the client in one of two ways:
 
 ```ts
-const info = await client.createAccount({ sik: false });
-if (info.balance === 0) {
-  await client.collectFaucetTokens(); // uses the env faucet
-}
+// 1. Pass the package you were given for this wallet's address.
+await client.createAccount({ faucetPackage: FAUCET_PACKAGE });
+
+// 2. Or point the client at a faucet you run. The client calls
+//    GET {url}/open/claim/{address} and reads `faucetPackage` from the JSON answer.
+const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet, faucet: { url: FAUCET_URL } });
+await client.createAccount();
+```
+
+With neither, registering a new account rejects with ``A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)``. `collectFaucetTokens()` and `fetchFaucetPayload()` follow the same rule.
+
+To top up an account that already exists:
+
+```ts
+await client.collectFaucetTokens(FAUCET_PACKAGE); // no argument: fetches from faucet.url, rejects without it
 ```
 
 If you want the raw payload (e.g. to inspect it):
 
 ```ts
-const b64 = await client.fetchFaucetPayload();     // uses the env faucet
-const parsed = client.parseFaucetPackage(b64);     // decode the base64
+const b64 = await client.fetchFaucetPayload();     // fetches from faucet.url; rejects without it
+const parsed = client.parseFaucetPackage(b64);     // { payload, signature }
 ```
 
-For real budgets on PROD, pass a faucet package signed by a funded account:
-
-```ts
-await client.createAccount({ faucetPackage: '<base64 string from a funded account>', sik: false });
-```
+`@vocdoni/sdk` 0.10.0 and older fill in `faucet.url` with a Vocdoni faucet host per env. Those hosts no longer resolve, so pass a `faucetPackage` (or your own `faucet.url`) there too.
 
 The SDK's `faucetPackage` is the base64 of a JSON object, not of the protobuf. `parseFaucetPackage` runs `JSON.parse(base64decode(pkg))` and reads two fields:
 
@@ -134,8 +138,6 @@ The SDK's `faucetPackage` is the base64 of a JSON object, not of the protobuf. `
 ```
 
 Both fields are standard base64 of raw bytes, which is how Go's `encoding/json` writes a `[]byte`. Take `Payload` and `Signature` from `vochain.GenerateFaucetPackage` (vocdoni-node), marshal them as that JSON object (the faucet service in `api/faucet` does the same), then base64 the whole string. Encoding the protobuf directly (base64 of the bytes, with no JSON wrapper) throws `Invalid faucet package`.
-
-If you bootstrap and the same wallet calls `collectFaucetTokens()` twice (already funded), the call rejects.
 
 ## Transfer tokens between accounts
 
@@ -179,10 +181,10 @@ This wallet can be used for both census membership and voting. Combine it with a
 
 ## Account lifecycle
 
-- `createAccount` — register + optional faucet (idempotent).
+- `createAccount` — register (idempotent; a new account needs a faucet package).
 - `updateAccountInfo(account)` — change metadata.
 - `fetchAccountInfo([address])` / `fetchAccount([address])` — read state.
-- `collectFaucetTokens([package])` — top up from the faucet.
+- `collectFaucetTokens([package])` — collect the tokens of a faucet package.
 - `sendTokens({ to, amount, wallet? })` — transfer.
 
 That's the full account API. The next thing you need is a census of voters — see `census.md`.

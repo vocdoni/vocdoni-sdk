@@ -78,6 +78,10 @@ const e = await client.fetchElection(electionId, '<password>');
 
 Without the password, sensitive fields appear as `<redacted>`.
 
+## Anonymous elections
+
+Anonymous (ZK) elections stay readable: `fetchElection` returns them with `electionType.anonymous === true`. After 0.10.0 their `census.type` is `CensusType.UNKNOWN`, as it is for any election whose census type the SDK does not know. They cannot be voted on with the SDK; see `voting.md`.
+
 ## List elections for an account
 
 ```ts

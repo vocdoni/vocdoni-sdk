@@ -78,6 +78,16 @@ const remaining = await client.votesLeftCount();
 const canVote = await client.isAbleToVote(); // sugar: votesLeftCount() > 0
 ```
 
+## Anonymous elections are read-only (after 0.10.0)
+
+The SDK cannot vote on an anonymous (ZK) election. `fetchElection` still returns one, with `electionType.anonymous === true` and a census of type `CensusType.UNKNOWN`, and:
+
+- `votesLeftCount()` returns `0` and `isAbleToVote()` returns `false`.
+- `submitVote` throws `Anonymous voting is not supported` before anything is sent.
+- `hasAlreadyVoted()` needs the vote ID, `hasAlreadyVoted({ voteId })`; without it, it throws `This function cannot be used without a vote identifier for an anonymous election`.
+
+0.10.0 and older try the ZK flow instead and fail on the removed SIK and circuit routes (`removed-features.md`).
+
 ## `submitVote` — step-by-step
 
 When you need progress (UI spinners, telemetry), use the async-generator variant:
@@ -116,12 +126,12 @@ vote.memo = 'or set it later';
 - The SDK's vote-info types don't expose it. Read it from the raw API: `GET ${client.url}/votes/${voteId}`, field `memo` (base64).
 - `cspVote` copies the memo of the `Vote` it wraps.
 
-`AnonymousVote` still exists in the SDK, but the chain rejects anonymous elections, see `removed-features.md`.
+After 0.10.0 the SDK exports only `Vote` and `CspVote`. `AnonymousVote` is exported by 0.10.0 and older, where it fails because the chain rejects anonymous elections; see `removed-features.md`.
 
 ### `CspVote` — blind-signature ballot
 
 ```ts
-import { CspProofType, CspVote, Vote } from '@vocdoni/sdk';
+import { CspVote, Vote } from '@vocdoni/sdk';
 
 const sig = await client.cspSign(voterAddress, token); // { signature, weight }
 
@@ -132,12 +142,13 @@ const vote = client.cspVote(new Vote([0]), sig);
 const directVote = new CspVote(
   [0],                                  // votes
   sig.signature,                        // required: string
-  CspProofType.ECDSA_BLIND_PIDSALTED,   // optional; SDK default
+  sig.proofType,                        // optional; when undefined, submitVote picks the type
   /* weight? */ sig.weight,             // must match the weight the CSP signed
+  sig.weightCertificate,                // after 0.10.0; required on OFF_CHAIN_CA_V3_BLIND elections
 );
 ```
 
-The full CSP flow is in `csp.md`.
+Without a proof type, `submitVote` sends `ECDSA_BLIND` when the vote carries a weight certificate, `ECDSA` on an `OFF_CHAIN_CA_V3_ECDSA` election, and `ECDSA_BLIND_PIDSALTED` otherwise (0.10.0 and older: always `ECDSA_BLIND_PIDSALTED`). The full CSP flow, with the V3 origins and weight certificates, is in `csp.md`.
 
 `submitVote` accepts `Vote` and `CspVote` transparently — it dispatches to the right proof generator based on the election's census type.
 
@@ -160,7 +171,7 @@ If you call them without setting `electionId` (and without an `electionId` optio
 
 ```ts
 const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
-await client.createAccount({ sik: false });
+await client.createAccount({ faucetPackage: FAUCET_PACKAGE }); // a new account needs a faucet package (accounts.md)
 // … create election …
 client.setElectionId(electionId);
 
@@ -197,9 +208,11 @@ Each `submitVote` fetches its own proof and signs independently; no shared state
 | `Account is not in census`                               | The voter's address isn't registered in the published census.                       |
 | `Vote already submitted` (or similar)                    | `maxVoteOverwrites` exhausted; check `votesLeftCount` first.                       |
 | `Invalid vote`                                           | Vote shape doesn't satisfy `checkVote`; see `election-types.md` for the constraints. |
+| `Anonymous voting is not supported`                      | The election is anonymous; the SDK cannot vote on it (after 0.10.0).               |
+| `The poll vote envelope could not be generated: <reason>` | The vote could not be built, e.g. a missing or misplaced CSP weight certificate; see `errors.md`. |
 
 ## Cross-references
 
 - `elections.md` and `election-types.md` — vote shape per election kind.
 - `results.md` — read back vote counts, status.
-- `csp.md` — the CSP flow for `CspVote`. `removed-features.md` — why `AnonymousVote` no longer works.
+- `csp.md` — the CSP flow for `CspVote`. `removed-features.md` — why `AnonymousVote` is gone.
