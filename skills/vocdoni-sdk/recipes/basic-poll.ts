@@ -9,11 +9,11 @@
  *   - cast every voter's vote
  *   - read results
  *
- * Runs against EnvOptions.DEV, whose faucet funds the creator account. For PROD,
- * pass createAccount({ faucetPackage, sik: false }) signed by a funded account.
+ * Runs against EnvOptions.DEV. A new creator account needs a faucet package
+ * (FAUCET_PACKAGE, issued for CREATOR_PRIVATE_KEY's address) or FAUCET_URL.
  *
  * Usage:
- *   yarn add @vocdoni/sdk@0.10.0 @ethersproject/wallet
+ *   yarn add @vocdoni/sdk @ethersproject/wallet
  *   ts-node basic-poll.ts
  */
 
@@ -38,9 +38,15 @@ async function waitForElectionReady(client: VocdoniSDKClient, id: string): Promi
 
 async function main() {
   // 1. Creator client + account
-  const creator = Wallet.createRandom();
-  const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
-  await client.createAccount({ sik: false }); // faucet runs automatically when no faucetPackage is passed
+  const creator = process.env.CREATOR_PRIVATE_KEY
+    ? new Wallet(process.env.CREATOR_PRIVATE_KEY)
+    : Wallet.createRandom();
+  const client = new VocdoniSDKClient({
+    env: EnvOptions.DEV,
+    wallet: creator,
+    faucet: { url: process.env.FAUCET_URL },
+  });
+  await client.createAccount({ faucetPackage: process.env.FAUCET_PACKAGE });
 
   // 2. Build a census of 5 random voters (all weight = 1)
   const voters: Wallet[] = [];
