@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["skills/**/recipes/*.ts"],
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "baseUrl": ".",
+    "sourceMap": false,
+    "paths": { "@vocdoni/sdk": ["src/index.ts"] }
+  }
+}
