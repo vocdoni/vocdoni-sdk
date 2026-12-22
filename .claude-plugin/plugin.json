@@ -1,0 +1,22 @@
+{
+  "name": "vocdoni-sdk",
+  "description": "Legacy reference skill for the Vocdoni SDK (@vocdoni/sdk), the TypeScript client of the Vochain /v2 API now served by vocdoni-sequencer, kept to maintain existing code: client setup, accounts, census types, election variants, CSP voting (including weighted CSP votes and V3 CSP elections) and vote memos, with recipes, plus what replaces the features the chain, the SaaS and the SDK dropped (anonymous voting, Census3, WalletAPI, the default faucet). Also ships the ballot protocol skill: the on-chain ballot and results model the sequencer enforces. New integrations use the vocdoni-integrator-sdk plugin.",
+  "author": {
+    "name": "Vocdoni",
+    "url": "https://vocdoni.io"
+  },
+  "homepage": "https://github.com/vocdoni/vocdoni-sdk",
+  "repository": "https://github.com/vocdoni/vocdoni-sdk",
+  "license": "AGPL-3.0-or-later",
+  "keywords": [
+    "claude-code",
+    "skills",
+    "vocdoni",
+    "vocdoni-sdk",
+    "voting",
+    "elections",
+    "census",
+    "legacy",
+    "ballot-protocol"
+  ]
+}
