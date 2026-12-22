@@ -86,7 +86,7 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 **0.10.0 and older:** the client fills in `faucet.url` with a Vocdoni faucet host per env. Those hosts no longer resolve, so the call fails with a DNS error.
 
-**After 0.10.0:** `faucet.url` has no default, and the `FAUCET_URL` constant is gone. Without it, registering a new account, `collectFaucetTokens()` and `fetchFaucetPayload()` reject with ``A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)``. `createAccount` on an existing account is unchanged.
+**After 0.10.0:** `faucet.url` has no default (the internal `FAUCET_URL` constant is gone). Without it, registering a new account, `collectFaucetTokens()` and `fetchFaucetPayload()` reject with ``A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)``. `createAccount` on an existing account is unchanged.
 
 **Do instead:** on any release, pass a faucet package issued for the wallet's address, `createAccount({ faucetPackage })`, or set `faucet: { url }` on the client to a faucet you run. See `accounts.md`.
 

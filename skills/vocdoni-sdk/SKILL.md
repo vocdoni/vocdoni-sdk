@@ -45,7 +45,7 @@ This skill is the entry point. Read the section that matches the task; load the 
 
 1. **Identify which area of the SDK the task touches.** The "Common task → reference" table below maps user intents to files.
 2. **Read only the references you need.** Each reference is a self-contained map of one area's classes, types, and methods, with terse rationale and short examples. Most tasks need 1–3 references.
-3. **Start from a recipe when the task fits one.** The `recipes/` directory has complete, runnable TypeScript files for the canonical flows. Copy the relevant one, then adapt — don't reinvent the boilerplate. The recipes read the creator's key and funding from the environment: `CREATOR_PRIVATE_KEY` (a random wallet when unset), `FAUCET_PACKAGE` (a faucet package issued for the creator's address) and `FAUCET_URL` (optional; a faucet you run).
+3. **Start from a recipe when the task fits one.** The `recipes/` directory has complete, runnable TypeScript files for the canonical flows. Copy the relevant one, then adapt — don't reinvent the boilerplate. The recipes read the creator's key and funding from the environment: `CREATOR_PRIVATE_KEY` (a random wallet when unset, which only `FAUCET_URL` can fund), `FAUCET_PACKAGE` (a faucet package issued for the creator's address) and `FAUCET_URL` (optional; a faucet you run).
 4. **Stay within the documented API.** The SDK has many subtle shape requirements (which census type goes with which election type, which fields are required for which variant, default values). The reference files spell these out. Guessing leads to runtime errors.
 
 ## Common task → reference
@@ -87,7 +87,7 @@ import {
 
 // 1. Client. EnvOptions.DEV is the testing environment; PROD is mainnet.
 // The creator's key is a fixed one, not a random wallet: a faucet package is issued for its address.
-const creator = new Wallet(process.env.CREATOR_PRIVATE_KEY);
+const creator = new Wallet(process.env.CREATOR_PRIVATE_KEY!);
 const client = new VocdoniSDKClient({ env: EnvOptions.DEV, wallet: creator });
 
 // 2. Bootstrap the creator's account on the Vocdoni chain. A new account needs a faucet package
