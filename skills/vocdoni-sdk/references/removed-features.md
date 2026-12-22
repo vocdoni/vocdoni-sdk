@@ -10,7 +10,7 @@ The chain is now [[vocdoni-sequencer]]. A removed route answers HTTP 410 with AP
 | --- | --- | --- | --- |
 | `electionType: { anonymous: true }` | census publish returns 410 | `createElection` throws | [Anonymous election flag](#anonymous-election-flag) |
 | `AnonymousVote`, circuits, SIK and ZK services | `/siks/*` or `/chain/info/circuit` return 410 | not exported; voting on an anonymous election throws | [Anonymous voting classes](#anonymous-voting-classes) |
-| `sik`, `password`, the temporary-SIK election option | silently ignored | not accepted | [SIK options](#sik-options) |
+| `sik`, `password`, `temporarySecretIdentity` | silently ignored | not accepted | [SIK options](#sik-options) |
 | `VocdoniCensus3Client`, `TokenCensus`, `StrategyCensus` | every Census3 call fails (HTTP 404 on PROD, DNS error on DEV/STG) | not exported | [Census3](#census3) |
 | `WalletAPI` | the `/wallet` routes return 410 | not exported | [WalletAPI](#walletapi) |
 | Default faucet (`createAccount()` with no `faucetPackage`) | the faucet hosts do not resolve | rejects with `A faucet package is required` | [No default faucet](#no-default-faucet) |
@@ -24,7 +24,7 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 **`electionType: { anonymous: true }`** with `createElection`
 
-**0.10.0 and older:** the anonymous census publish returns 410. A pre-published anonymous census is rejected with `anonymous process not supported`.
+**0.10.0 and older:** the census publish to `POST /censuses/zkweighted` returns 410. A pre-published anonymous census is rejected with `anonymous process not supported`.
 
 **After 0.10.0:** `createElection` throws `Anonymous elections are not supported` before anything is sent.
 
@@ -37,7 +37,7 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 ## Anonymous voting classes
 
-**`AnonymousVote`, `client.fetchCircuits()` / `setCircuits()`, `AnonymousService` (`fetchAccountSIK()` / `hasRegisteredSIK()` / `fetchZKProof()`), `ZkAPI`, `ChainAPI.circuits()` / `circuit()`, `CensusType.ANONYMOUS`**
+**`AnonymousVote`, `client.fetchCircuits()` / `setCircuits()`, `client.anonymousService` and its `AnonymousService` class (`fetchAccountSIK()` / `hasRegisteredSIK()` / `fetchZKProof()`), `ZkAPI`, `ChainAPI.circuits()` / `circuit()`, `CensusType.ANONYMOUS`**
 
 **0.10.0 and older:** these call `/chain/info/circuit` or `/siks/*`, which answer 410. `submitVote` on an anonymous election fails the same way.
 
@@ -52,9 +52,9 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 ## SIK options
 
-**`createAccount({ sik, password })`, `createAccountInfo({ signedSikPayload, password })`, `AccountData.sik`, the temporary-SIK option of `Election.from`**
+**`createAccount({ sik, password })`, `createAccountInfo({ signedSikPayload, password })`, `AccountData.sik`, `Election.from({ temporarySecretIdentity })`**
 
-**0.10.0 and older:** no-ops. The chain ignores `tx.SIK`, the account JSON has no `sik` field, and `tempSIKs` is never read. `createAccount()` still spends one extra wallet signature and a Poseidon hash on the SIK, unless `sik` is `false`.
+**0.10.0 and older:** no-ops. The chain ignores `tx.SIK`, the account JSON has no `sik` field, and `tempSIKs` is never read. `createAccount()` still spends one extra wallet signature and a Poseidon hash on the SIK, unless it is called as `createAccount({ sik: false })`.
 
 **After 0.10.0:** the options and the field do not exist. `createAccount` takes only `account` and `faucetPackage`, and asks the signer for the transaction signature only. TypeScript rejects the old options.
 
@@ -86,7 +86,7 @@ To move code from 0.10.0 to a later release, go to [Upgrading past 0.10.0](#upgr
 
 **0.10.0 and older:** the client fills in `faucet.url` with a Vocdoni faucet host per env. Those hosts no longer resolve, so the call fails with a DNS error.
 
-**After 0.10.0:** `faucet.url` has no default. Without it, registering a new account, `collectFaucetTokens()` and `fetchFaucetPayload()` reject with ``A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)``. `createAccount` on an existing account is unchanged.
+**After 0.10.0:** `faucet.url` has no default, and the `FAUCET_URL` constant is gone. Without it, registering a new account, `collectFaucetTokens()` and `fetchFaucetPayload()` reject with ``A faucet package is required: pass `faucetPackage` (as handed out by the Vocdoni SaaS backend or the sequencer)``. `createAccount` on an existing account is unchanged.
 
 **Do instead:** on any release, pass a faucet package issued for the wallet's address, `createAccount({ faucetPackage })`, or set `faucet: { url }` on the client to a faucet you run. See `accounts.md`.
 
@@ -122,8 +122,8 @@ These changes are on `main` and listed under `[Unreleased]` in the repository's 
 Remove:
 
 - `sik` and `password` from `createAccount`, and `signedSikPayload` and `password` from `createAccountInfo`. See [SIK options](#sik-options).
-- Reads of `AccountData.sik`, and the temporary-SIK option of `Election.from`.
-- `AnonymousVote`, `client.fetchCircuits()` / `setCircuits()`, `AnonymousService`, `ZkAPI`, `ChainAPI.circuits()` / `circuit()`, `CensusType.ANONYMOUS`, and handling of the `GET_SIGNATURE` and `CALC_ZK_PROOF` vote steps. See [Anonymous voting classes](#anonymous-voting-classes).
+- Reads of `AccountData.sik`, and `temporarySecretIdentity` from `Election.from`.
+- `AnonymousVote`, `client.fetchCircuits()` / `setCircuits()`, `client.anonymousService`, `AnonymousService`, `ZkAPI`, `ChainAPI.circuits()` / `circuit()`, `CensusType.ANONYMOUS`, and handling of the `GET_SIGNATURE` and `CALC_ZK_PROOF` vote steps. See [Anonymous voting classes](#anonymous-voting-classes).
 - `VocdoniCensus3Client`, `TokenCensus`, `StrategyCensus`. See [Census3](#census3).
 - `WalletAPI`. See [WalletAPI](#walletapi).
 
