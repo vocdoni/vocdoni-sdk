@@ -79,7 +79,8 @@
   ],
   "resolutions": {
     "@eslint-community/eslint-utils": ">=4.2.0 <4.10.0",
-    "ws": "^8.21.0"
+    "ws": "^8.21.0",
+    "**/@size-limit/file/semver": "7.8.6"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.7",

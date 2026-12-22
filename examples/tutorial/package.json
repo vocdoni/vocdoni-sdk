@@ -9,7 +9,8 @@
   "resolutions": {
     "axios": "0.34.0",
     "elliptic": "6.6.1",
-    "ws": "7.5.14"
+    "ws": "7.5.14",
+    "semver": "7.8.6"
   },
   "scripts": {
     "start": "ts-node src/index.ts"

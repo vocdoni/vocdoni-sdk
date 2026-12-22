@@ -46,6 +46,7 @@
     "decode-uri-component": "0.5.1",
     "elliptic": "6.6.1",
     "ws": "7.5.14",
-    "**/@walletconnect/utils/bn.js": "4.12.5"
+    "**/@walletconnect/utils/bn.js": "4.12.5",
+    "**/@size-limit/file/semver": "7.8.6"
   }
 }
